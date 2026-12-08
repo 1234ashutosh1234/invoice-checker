@@ -12,10 +12,12 @@ DocumentType = Literal["invoice", "credit_note", "other"]
 
 
 def _normalize_optional_text(value: Any) -> Any:
-    """Convert blank strings to None while preserving non-empty text."""
+    """Convert blank strings or literal 'null' strings to None."""
     if isinstance(value, str):
         stripped = value.strip()
-        return stripped or None
+        if not stripped or stripped.lower() == "null":
+            return None
+        return stripped
     return value
 
 
@@ -54,6 +56,11 @@ class ExtractedField(BaseModel, Generic[T]):
             return {}
         return data
 
+    @field_validator("value", mode="before")
+    @classmethod
+    def _normalize_value(cls, raw: Any) -> Any:
+        return _normalize_optional_text(raw)
+
     @field_validator("source_note", mode="before")
     @classmethod
     def _normalize_source_note(cls, raw: Any) -> Any:
@@ -87,6 +94,11 @@ class DecimalField(BaseModel):
             return {}
         return data
 
+    @field_validator("value", mode="before")
+    @classmethod
+    def _normalize_value(cls, raw: Any) -> Any:
+        return _normalize_optional_text(raw)
+
     @field_validator("source_note", mode="before")
     @classmethod
     def _normalize_source_note(cls, raw: Any) -> Any:
@@ -101,17 +113,28 @@ class DecimalField(BaseModel):
             raise ValueError(
                 "Float values are not permitted for Decimal fields; pass str, int, or Decimal."
             )
+        parsed: Optional[Decimal] = None
         if isinstance(raw, Decimal):
-            return raw
-        if isinstance(raw, (int, str)):
+            parsed = raw
+        elif isinstance(raw, (int, str)):
             text = str(raw).strip()
-            if not text:
+            if not text or text.lower() == "null":
                 return None
             try:
-                return Decimal(text)
+                parsed = Decimal(text)
             except InvalidOperation as exc:
                 raise ValueError(f"Invalid decimal value: {raw!r}") from exc
-        raise ValueError(f"Unsupported type for Decimal field: {type(raw).__name__}")
+        else:
+            raise ValueError(f"Unsupported type for Decimal field: {type(raw).__name__}")
+
+        if not parsed.is_finite():
+            raise ValueError("Non-finite decimal values (NaN, Infinity) are not permitted.")
+        exponent = parsed.as_tuple().exponent
+        if isinstance(exponent, int) and abs(exponent) > 12:
+            raise ValueError("Decimal value exceeds allowed scale limit.")
+        if parsed != 0 and parsed.adjusted() > 18:
+            raise ValueError("Decimal value exceeds allowed magnitude limit.")
+        return parsed
 
 
 class MoneyField(DecimalField):

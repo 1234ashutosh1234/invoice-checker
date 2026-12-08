@@ -633,6 +633,9 @@ async function recordReviewedInvoice() {
 
   const formData = new FormData();
   formData.append("file", state.selectedFile);
+  if (state.analysis.analysis_id) {
+    formData.append("analysis_id", state.analysis.analysis_id);
+  }
   formData.append("invoice_json", JSON.stringify(state.analysis.invoice));
 
   try {

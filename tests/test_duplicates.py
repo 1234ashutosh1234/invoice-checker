@@ -17,6 +17,7 @@ from app.duplicates import (
     normalize_invoice_number,
     normalize_vendor,
     record_invoice,
+    save_pending_analysis,
 )
 from app.main import app
 from app.models import Invoice
@@ -379,11 +380,22 @@ def test_records_post_computes_hash_revalidates_and_drives_duplicate_verdicts(
     client, _db_path = isolated_client
     first_invoice = _make_invoice(vendor_name=_field("ABC Supplies Ltd"), invoice_number=_field("INV-0042"))
 
-    # Explicitly record the reviewed invoice using original document + invoice JSON
+    # Analyze first to obtain a server-bound analysis_id, then explicitly record
+    monkeypatch.setattr("app.main.extract_invoice", lambda _b, _m: first_invoice)
+    analyze_resp = client.post(
+        "/analyze",
+        files={"file": ("first.pdf", VALID_PDF_BYTES, "application/pdf")},
+    )
+    assert analyze_resp.status_code == 200
+    analysis_id = analyze_resp.json()["analysis_id"]
+
     rec_resp = client.post(
         "/records",
         files={"file": ("first.pdf", VALID_PDF_BYTES, "application/pdf")},
-        data={"invoice_json": json.dumps(first_invoice.model_dump(mode="json"))},
+        data={
+            "analysis_id": analysis_id,
+            "invoice_json": json.dumps(first_invoice.model_dump(mode="json")),
+        },
     )
     assert rec_resp.status_code == 201
     created = rec_resp.json()
@@ -465,12 +477,19 @@ def test_records_post_revalidates_and_rejects_tampered_or_invalid_inputs(
     isolated_client,
 ) -> None:
     client, db_path = isolated_client
+    valid_inv = _make_invoice()
+    valid_aid = save_pending_analysis(
+        valid_inv, file_hash=compute_file_hash(VALID_PDF_BYTES), db_path=db_path
+    )
 
     # Invalid file signature rejected
     bad_file = client.post(
         "/records",
         files={"file": ("fake.pdf", b"not a pdf", "application/pdf")},
-        data={"invoice_json": json.dumps(_make_invoice().model_dump(mode="json"))},
+        data={
+            "analysis_id": valid_aid,
+            "invoice_json": json.dumps(valid_inv.model_dump(mode="json")),
+        },
     )
     assert bad_file.status_code == 415
 
@@ -478,45 +497,63 @@ def test_records_post_revalidates_and_rejects_tampered_or_invalid_inputs(
     bad_json_resp = client.post(
         "/records",
         files={"file": ("valid.pdf", VALID_PDF_BYTES, "application/pdf")},
-        data={"invoice_json": "{not-valid-json"},
+        data={"analysis_id": valid_aid, "invoice_json": "{not-valid-json"},
     )
     assert bad_json_resp.status_code == 422
 
-    bad_schema_payload = _make_invoice().model_dump(mode="json")
+    bad_schema_payload = valid_inv.model_dump(mode="json")
     bad_schema_payload["document_type"]["value"] = "not_a_valid_type"
     bad_schema_resp = client.post(
         "/records",
         files={"file": ("valid.pdf", VALID_PDF_BYTES, "application/pdf")},
-        data={"invoice_json": json.dumps(bad_schema_payload)},
+        data={
+            "analysis_id": valid_aid,
+            "invoice_json": json.dumps(bad_schema_payload),
+        },
     )
     assert bad_schema_resp.status_code == 422
 
-    # Unquoted JSON decimal 60.05 is parsed via parse_float=Decimal and rejected by math revalidation (400)
-    decimal_tamper_payload = _make_invoice().model_dump(mode="json")
+    # Unquoted JSON decimal 60.05 is parsed via parse_float=Decimal and rejected against server analysis (400)
+    decimal_tamper_payload = valid_inv.model_dump(mode="json")
     decimal_tamper_payload["total"]["value"] = 60.05
     decimal_tamper_resp = client.post(
         "/records",
         files={"file": ("valid.pdf", VALID_PDF_BYTES, "application/pdf")},
-        data={"invoice_json": json.dumps(decimal_tamper_payload)},
+        data={
+            "analysis_id": valid_aid,
+            "invoice_json": json.dumps(decimal_tamper_payload),
+        },
     )
     assert decimal_tamper_resp.status_code == 400
 
-    # Tampered invoice failing deterministic validation (DO_NOT_PAY_YET) rejected
+    # Extracted invoice failing deterministic validation (DO_NOT_PAY_YET) rejected even with valid analysis_id
     invalid_math = _make_invoice(total=_money("999.00", "£999.00"))
+    invalid_aid = save_pending_analysis(
+        invalid_math, file_hash=compute_file_hash(VALID_PDF_BYTES), db_path=db_path
+    )
     invalid_resp = client.post(
         "/records",
         files={"file": ("valid.pdf", VALID_PDF_BYTES, "application/pdf")},
-        data={"invoice_json": json.dumps(invalid_math.model_dump(mode="json"))},
+        data={
+            "analysis_id": invalid_aid,
+            "invoice_json": json.dumps(invalid_math.model_dump(mode="json")),
+        },
     )
     assert invalid_resp.status_code == 400
     assert list_records(db_path) == []
 
     # NEEDS_REVIEW invoice (e.g. EUR currency) is allowed and recorded as REVIEWED_WITH_WARNINGS
     eur_invoice = _make_invoice(currency=_field("EUR", "currency line"))
+    eur_aid = save_pending_analysis(
+        eur_invoice, file_hash=compute_file_hash(OTHER_PDF_BYTES), db_path=db_path
+    )
     eur_resp = client.post(
         "/records",
         files={"file": ("eur.pdf", OTHER_PDF_BYTES, "application/pdf")},
-        data={"invoice_json": json.dumps(eur_invoice.model_dump(mode="json"))},
+        data={
+            "analysis_id": eur_aid,
+            "invoice_json": json.dumps(eur_invoice.model_dump(mode="json")),
+        },
     )
     assert eur_resp.status_code == 201
     assert eur_resp.json()["status"] == "REVIEWED_WITH_WARNINGS"
@@ -528,19 +565,31 @@ def test_records_post_blocks_confirmed_duplicates_with_409(isolated_client) -> N
         vendor_name=_field("ABC Supplies Ltd"),
         invoice_number=_field("INV-0042"),
     )
+    first_aid = save_pending_analysis(
+        first_invoice, file_hash=compute_file_hash(VALID_PDF_BYTES), db_path=db_path
+    )
 
     first_resp = client.post(
         "/records",
         files={"file": ("orig.pdf", VALID_PDF_BYTES, "application/pdf")},
-        data={"invoice_json": json.dumps(first_invoice.model_dump(mode="json"))},
+        data={
+            "analysis_id": first_aid,
+            "invoice_json": json.dumps(first_invoice.model_dump(mode="json")),
+        },
     )
     assert first_resp.status_code == 201
 
-    # Repeated request with the exact same file bytes -> 409 Conflict (EXACT_FILE)
+    # Fresh analysis_id for repeated exact same file bytes -> 409 Conflict (EXACT_FILE)
+    exact_dup_aid = save_pending_analysis(
+        first_invoice, file_hash=compute_file_hash(VALID_PDF_BYTES), db_path=db_path
+    )
     exact_dup_resp = client.post(
         "/records",
         files={"file": ("orig_copy.pdf", VALID_PDF_BYTES, "application/pdf")},
-        data={"invoice_json": json.dumps(first_invoice.model_dump(mode="json"))},
+        data={
+            "analysis_id": exact_dup_aid,
+            "invoice_json": json.dumps(first_invoice.model_dump(mode="json")),
+        },
     )
     assert exact_dup_resp.status_code == 409
     assert "EXACT_FILE" in exact_dup_resp.json()["detail"]
@@ -551,10 +600,16 @@ def test_records_post_blocks_confirmed_duplicates_with_409(isolated_client) -> N
         vendor_name=_field("ABC Supplies"),
         invoice_number=_field("42"),
     )
+    same_vendor_aid = save_pending_analysis(
+        same_vendor_num, file_hash=compute_file_hash(OTHER_PDF_BYTES), db_path=db_path
+    )
     same_vendor_resp = client.post(
         "/records",
         files={"file": ("rescan.pdf", OTHER_PDF_BYTES, "application/pdf")},
-        data={"invoice_json": json.dumps(same_vendor_num.model_dump(mode="json"))},
+        data={
+            "analysis_id": same_vendor_aid,
+            "invoice_json": json.dumps(same_vendor_num.model_dump(mode="json")),
+        },
     )
     assert same_vendor_resp.status_code == 409
     assert "SAME_VENDOR_INVOICE" in same_vendor_resp.json()["detail"]
@@ -565,10 +620,16 @@ def test_records_post_blocks_confirmed_duplicates_with_409(isolated_client) -> N
         vendor_name=_field("ABC Supplies"),
         invoice_number=_field("INV-0099"),
     )
+    distinct_aid = save_pending_analysis(
+        distinct_num, file_hash=compute_file_hash(OTHER_PDF_BYTES), db_path=db_path
+    )
     distinct_resp = client.post(
         "/records",
         files={"file": ("distinct.pdf", OTHER_PDF_BYTES, "application/pdf")},
-        data={"invoice_json": json.dumps(distinct_num.model_dump(mode="json"))},
+        data={
+            "analysis_id": distinct_aid,
+            "invoice_json": json.dumps(distinct_num.model_dump(mode="json")),
+        },
     )
     assert distinct_resp.status_code == 201
     assert len(list_records(db_path)) == 2

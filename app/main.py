@@ -2,8 +2,10 @@ from contextlib import asynccontextmanager
 from decimal import Decimal
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
+import re
 from typing import Optional
+from urllib.parse import unquote
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -15,13 +17,16 @@ from pydantic import BaseModel, ValidationError
 from app.duplicates import (
     DEFAULT_DB_PATH,
     DuplicateMatch,
+    DuplicateRecordError,
     InvoiceRecord,
+    PendingAnalysisError,
     compute_file_hash,
+    consume_pending_and_record,
     find_duplicates,
     init_db,
     list_records,
-    record_invoice,
     reset_db,
+    save_pending_analysis,
 )
 from app.extractor import (
     MAX_FILE_SIZE_BYTES,
@@ -43,6 +48,7 @@ load_dotenv(dotenv_path=PROJECT_ROOT / ".env")
 class AnalyzeResponse(BaseModel):
     """Combined extraction, deterministic validation, and duplicate detection output."""
 
+    analysis_id: Optional[str] = None
     invoice: Invoice
     checks: list[ValidationCheck]
     duplicates: list[DuplicateMatch]
@@ -50,6 +56,19 @@ class AnalyzeResponse(BaseModel):
     reasons: list[str]
     file_hash: Optional[str] = None
     filename: Optional[str] = None
+
+
+def _sanitize_filename(filename: Optional[str]) -> Optional[str]:
+    """Strip directory traversal components, control characters, and excessive length."""
+    if not filename:
+        return None
+    # Decode URL-encoded multipart characters (e.g. %00, %2f) before stripping paths.
+    decoded = unquote(filename)
+    base = PureWindowsPath(PurePosixPath(decoded).name).name
+    cleaned = re.sub(r"[\x00-\x1f\x7f]", "", base).strip()
+    if not cleaned or cleaned in {".", ".."}:
+        return None
+    return cleaned[:255]
 
 
 @asynccontextmanager
@@ -129,8 +148,11 @@ async def analyze_invoice_endpoint(file: UploadFile = File(...)) -> AnalyzeRespo
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
     file_hash = compute_file_hash(file_bytes)
+    safe_filename = _sanitize_filename(file.filename)
+    db_path = _get_db_path()
+    analysis_id = save_pending_analysis(invoice, file_hash=file_hash, db_path=db_path)
     validation = validate_invoice(invoice)
-    duplicates = find_duplicates(invoice, file_hash=file_hash, db_path=_get_db_path())
+    duplicates = find_duplicates(invoice, file_hash=file_hash, db_path=db_path)
 
     confirmed_dup = any(
         d.match_type in ("EXACT_FILE", "SAME_VENDOR_INVOICE") for d in duplicates
@@ -155,13 +177,14 @@ async def analyze_invoice_endpoint(file: UploadFile = File(...)) -> AnalyzeRespo
             combined_reasons.append(msg)
 
     return AnalyzeResponse(
+        analysis_id=analysis_id,
         invoice=invoice,
         checks=validation.checks,
         duplicates=duplicates,
         verdict=combined_verdict,
         reasons=combined_reasons,
         file_hash=file_hash,
-        filename=file.filename,
+        filename=safe_filename,
     )
 
 
@@ -169,8 +192,16 @@ async def analyze_invoice_endpoint(file: UploadFile = File(...)) -> AnalyzeRespo
 async def create_record_endpoint(
     file: UploadFile = File(...),
     invoice_json: str = Form(...),
+    analysis_id: str = Form(...),
 ) -> InvoiceRecord:
-    """Explicitly record a reviewed invoice after validating the file and revalidating fields."""
+    """Explicitly record a reviewed invoice bound to a single-use, unexpired analysis_id."""
+    cleaned_analysis_id = analysis_id.strip()
+    if not cleaned_analysis_id:
+        raise HTTPException(
+            status_code=400,
+            detail="analysis_id must not be blank.",
+        )
+
     file_bytes = await _read_bounded_upload(file)
     try:
         validate_upload(file_bytes, file.content_type or "")
@@ -179,6 +210,8 @@ async def create_record_endpoint(
 
     # Always compute SHA-256 on the backend from uploaded bytes; never trust client hashes.
     file_hash = compute_file_hash(file_bytes)
+    safe_filename = _sanitize_filename(file.filename)
+    db_path = _get_db_path()
 
     try:
         raw_payload = json.loads(invoice_json, parse_float=Decimal)
@@ -189,52 +222,28 @@ async def create_record_endpoint(
         ) from exc
 
     try:
-        invoice = Invoice.model_validate(raw_payload)
+        client_invoice = Invoice.model_validate(raw_payload)
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
             detail=f"Invoice schema validation failed: {exc}",
         ) from exc
 
-    # Deterministically revalidate the invoice before saving it to history.
-    validation = validate_invoice(invoice)
-    if validation.verdict == "DO_NOT_PAY_YET":
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Cannot record invoice that failed validation (DO_NOT_PAY_YET): "
-                + "; ".join(validation.reasons)
-            ),
+    try:
+        return consume_pending_and_record(
+            analysis_id=cleaned_analysis_id,
+            file_hash=file_hash,
+            client_invoice=client_invoice,
+            filename=safe_filename,
+            db_path=db_path,
         )
-
-    # Prevent repeated requests from creating duplicate confirmed history records.
-    duplicates = find_duplicates(invoice, file_hash=file_hash, db_path=_get_db_path())
-    confirmed_duplicates = [
-        d for d in duplicates if d.match_type in ("EXACT_FILE", "SAME_VENDOR_INVOICE")
-    ]
-    if confirmed_duplicates:
-        first_match = confirmed_duplicates[0]
+    except PendingAnalysisError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    except DuplicateRecordError as exc:
         raise HTTPException(
             status_code=409,
-            detail=(
-                f"Cannot record confirmed duplicate ({first_match.match_type}): "
-                f"{first_match.message}"
-            ),
-        )
-
-    record_status = (
-        "REVIEWED"
-        if validation.verdict == "SAFE_TO_REVIEW_QUICKLY"
-        else "REVIEWED_WITH_WARNINGS"
-    )
-
-    return record_invoice(
-        invoice=invoice,
-        file_hash=file_hash,
-        filename=file.filename,
-        status=record_status,
-        db_path=_get_db_path(),
-    )
+            detail=f"Cannot record confirmed duplicate ({exc.match_type}): {exc.message}",
+        ) from exc
 
 
 @app.get("/records", response_model=list[InvoiceRecord])

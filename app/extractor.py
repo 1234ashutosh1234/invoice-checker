@@ -8,6 +8,7 @@ or approval decisions.
 from decimal import Decimal
 import json
 import os
+import re
 from typing import Any, Optional
 
 from google import genai
@@ -107,6 +108,14 @@ class InvalidExtractionResponseError(ExtractorError):
         super().__init__(message, status_code=502)
 
 
+def _sanitize_error_message(raw_message: str) -> str:
+    """Redact API keys, query secrets, or bearer tokens from error messages."""
+    redacted = re.sub(r"AIza[0-9A-Za-z_-]{10,}", "[REDACTED_API_KEY]", raw_message)
+    redacted = re.sub(r"(?i)([?&](?:key|api_key)=)[^&\s]+", r"\1[REDACTED]", redacted)
+    redacted = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._-]+", r"\1[REDACTED]", redacted)
+    return redacted
+
+
 def _normalize_mime_type(mime_type: Optional[str]) -> str:
     """Normalize MIME type strings by stripping parameters and resolving aliases."""
     if not mime_type:
@@ -198,9 +207,13 @@ def extract_invoice(
             ),
         )
     except genai_errors.APIError as exc:
-        raise ExtractionAPIError(f"Gemini API error: {exc}") from exc
+        raise ExtractionAPIError(
+            f"Gemini API error: {_sanitize_error_message(str(exc))}"
+        ) from exc
     except Exception as exc:
-        raise ExtractionAPIError(f"Unexpected error calling Gemini API: {exc}") from exc
+        raise ExtractionAPIError(
+            "Unexpected error calling Gemini API. Please try again."
+        ) from exc
 
     raw_text = getattr(response, "text", None)
     if not raw_text or not str(raw_text).strip():
