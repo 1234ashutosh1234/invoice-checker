@@ -7,10 +7,235 @@
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <main class="container">
-    <h1>Council Invoice Checker</h1>
-    <p id="status">Checking server status...</p>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-title-row">
+        <div>
+          <h1>Council Invoice Checker</h1>
+          <p class="subtitle">
+            AI extracts printed fields; deterministic rules verify arithmetic, dates, and duplicates.
+            A human clerk always makes the final payment decision.
+          </p>
+        </div>
+        <p id="server-status" class="server-pill" aria-live="polite">Checking server...</p>
+      </div>
+
+      <div class="demo-warning" role="note">
+        <span class="badge-icon" aria-hidden="true">!</span>
+        <span>
+          <strong>Synthetic demo tool:</strong> Upload sample or non-confidential test invoices only.
+          This tool never approves or authorizes payment automatically.
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="page-wrapper">
+    <div class="dashboard">
+      <!-- LEFT PANEL: Upload & Document Preview -->
+      <section class="panel" aria-labelledby="upload-heading">
+        <div class="panel-header">
+          <h2 id="upload-heading">1. Upload &amp; Preview Invoice</h2>
+          <button
+            id="reset-upload-btn"
+            type="button"
+            class="btn btn-secondary btn-sm"
+            hidden
+          >
+            Upload another
+          </button>
+        </div>
+
+        <div
+          id="drop-zone"
+          class="drop-zone"
+          role="button"
+          tabindex="0"
+          aria-label="Upload invoice file. Press Enter or Space to browse, or drag and drop a PDF, PNG, or JPEG file."
+          aria-describedby="upload-hint"
+        >
+          <input
+            id="file-input"
+            type="file"
+            class="sr-only"
+            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+            aria-label="Choose invoice file"
+          />
+          <p class="drop-title">Drag and drop an invoice here</p>
+          <p id="upload-hint" class="drop-hint">
+            Accepted formats: PDF, PNG, JPEG (maximum 10 MB)
+          </p>
+          <button id="browse-btn" type="button" class="btn btn-secondary">
+            Browse files
+          </button>
+        </div>
+
+        <div id="file-meta" class="file-meta" hidden>
+          <div class="file-meta-details">
+            <span class="file-meta-label">Selected file:</span>
+            <strong id="file-name"></strong>
+            <span id="file-size" class="file-size"></span>
+          </div>
+          <button id="analyze-btn" type="button" class="btn btn-primary">
+            Analyze invoice
+          </button>
+        </div>
+
+        <div id="upload-error" class="alert alert-error" role="alert" hidden></div>
+
+        <div id="preview-container" class="preview-container" aria-live="polite">
+          <div id="preview-empty" class="preview-empty">
+            No document selected yet. Choose a PDF, PNG, or JPEG invoice to preview it side by side with extracted fields.
+          </div>
+          <iframe
+            id="pdf-preview"
+            class="pdf-preview"
+            title="Uploaded PDF invoice preview"
+            hidden
+          ></iframe>
+          <img
+            id="image-preview"
+            class="image-preview"
+            alt="Uploaded invoice image preview"
+            hidden
+          />
+          <div id="preview-unsupported" class="preview-empty" hidden>
+            Preview is unavailable for this file type, but you can still submit it to see the server validation response.
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Verdict, Duplicates, Fields, Line Items, Checks, Record -->
+      <section class="panel" aria-labelledby="review-heading">
+        <div class="panel-header">
+          <h2 id="review-heading">2. Review &amp; Verification</h2>
+        </div>
+
+        <div id="review-empty" class="empty-state">
+          <p class="empty-title">Ready to inspect an invoice</p>
+          <p>
+            Select an invoice on the left and click <strong>Analyze invoice</strong>.
+            You will see the deterministic verdict, duplicate checks, extracted fields with source notes,
+            line-item math verification, and an option to record the invoice after review.
+          </p>
+        </div>
+
+        <div id="loading-panel" class="loading-panel" role="status" aria-live="polite" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <div>
+            <p class="loading-title">Analyzing invoice...</p>
+            <p class="loading-subtitle">
+              Extracting printed fields with Gemini, verifying Decimal arithmetic, and checking SQLite history.
+            </p>
+          </div>
+        </div>
+
+        <div id="results-container" class="results-container" hidden>
+          <!-- Verdict Banner -->
+          <div id="verdict-banner" class="verdict-banner" role="status" aria-live="polite">
+            <div class="verdict-title-row">
+              <span id="verdict-icon" class="verdict-icon" aria-hidden="true"></span>
+              <div>
+                <p id="verdict-code" class="verdict-code"></p>
+                <h3 id="verdict-heading" class="verdict-heading"></h3>
+              </div>
+            </div>
+            <ul id="verdict-reasons" class="verdict-reasons"></ul>
+          </div>
+
+          <!-- Duplicate Warnings -->
+          <section class="sub-section" aria-labelledby="duplicates-heading">
+            <h3 id="duplicates-heading">Duplicate Check</h3>
+            <div id="duplicates-list"></div>
+          </section>
+
+          <!-- Extracted Fields -->
+          <section class="sub-section" aria-labelledby="fields-heading">
+            <h3 id="fields-heading">Extracted Invoice Fields</h3>
+            <div id="fields-grid" class="fields-grid"></div>
+          </section>
+
+          <!-- Line Items -->
+          <section class="sub-section" aria-labelledby="line-items-heading">
+            <h3 id="line-items-heading">Line Items</h3>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Description</th>
+                    <th scope="col">Quantity</th>
+                    <th scope="col">Unit Price</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Validation Status</th>
+                  </tr>
+                </thead>
+                <tbody id="line-items-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Validation Checks -->
+          <section class="sub-section" aria-labelledby="checks-heading">
+            <h3 id="checks-heading">Deterministic Validation Checks</h3>
+            <div id="checks-groups" class="checks-groups"></div>
+          </section>
+
+          <!-- Explicit Record Action -->
+          <section class="sub-section record-section" aria-labelledby="record-heading">
+            <div class="record-row">
+              <div>
+                <h3 id="record-heading">Record After Human Review</h3>
+                <p id="record-help" class="record-help">
+                  Analyzing an invoice does not save it. Click only after reviewing the document above.
+                </p>
+              </div>
+              <button id="record-btn" type="button" class="btn btn-primary">
+                Record as reviewed
+              </button>
+            </div>
+            <div id="record-feedback" class="alert" role="status" aria-live="polite" hidden></div>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <!-- Recorded History -->
+    <section class="panel history-panel" aria-labelledby="history-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="history-heading">Recorded Invoice History</h2>
+          <p class="panel-subtitle">Invoices explicitly marked as reviewed (newest first).</p>
+        </div>
+        <button id="refresh-history-btn" type="button" class="btn btn-secondary btn-sm">
+          Refresh history
+        </button>
+      </div>
+
+      <div id="history-error" class="alert alert-error" role="alert" hidden></div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Supplier (Normalized)</th>
+              <th scope="col">Invoice #</th>
+              <th scope="col">Invoice Date</th>
+              <th scope="col">Total</th>
+              <th scope="col">Currency</th>
+              <th scope="col">Filename</th>
+              <th scope="col">Status</th>
+              <th scope="col">Recorded At</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
+
   <script src="/static/app.js"></script>
 </body>
 </html>
