@@ -207,6 +207,21 @@ async def create_record_endpoint(
             ),
         )
 
+    # Prevent repeated requests from creating duplicate confirmed history records.
+    duplicates = find_duplicates(invoice, file_hash=file_hash, db_path=_get_db_path())
+    confirmed_duplicates = [
+        d for d in duplicates if d.match_type in ("EXACT_FILE", "SAME_VENDOR_INVOICE")
+    ]
+    if confirmed_duplicates:
+        first_match = confirmed_duplicates[0]
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Cannot record confirmed duplicate ({first_match.match_type}): "
+                f"{first_match.message}"
+            ),
+        )
+
     record_status = (
         "REVIEWED"
         if validation.verdict == "SAFE_TO_REVIEW_QUICKLY"

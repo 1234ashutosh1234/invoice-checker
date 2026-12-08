@@ -522,6 +522,58 @@ def test_records_post_revalidates_and_rejects_tampered_or_invalid_inputs(
     assert eur_resp.json()["status"] == "REVIEWED_WITH_WARNINGS"
 
 
+def test_records_post_blocks_confirmed_duplicates_with_409(isolated_client) -> None:
+    client, db_path = isolated_client
+    first_invoice = _make_invoice(
+        vendor_name=_field("ABC Supplies Ltd"),
+        invoice_number=_field("INV-0042"),
+    )
+
+    first_resp = client.post(
+        "/records",
+        files={"file": ("orig.pdf", VALID_PDF_BYTES, "application/pdf")},
+        data={"invoice_json": json.dumps(first_invoice.model_dump(mode="json"))},
+    )
+    assert first_resp.status_code == 201
+
+    # Repeated request with the exact same file bytes -> 409 Conflict (EXACT_FILE)
+    exact_dup_resp = client.post(
+        "/records",
+        files={"file": ("orig_copy.pdf", VALID_PDF_BYTES, "application/pdf")},
+        data={"invoice_json": json.dumps(first_invoice.model_dump(mode="json"))},
+    )
+    assert exact_dup_resp.status_code == 409
+    assert "EXACT_FILE" in exact_dup_resp.json()["detail"]
+    assert len(list_records(db_path)) == 1
+
+    # Different bytes, same normalized vendor + invoice number -> 409 Conflict (SAME_VENDOR_INVOICE)
+    same_vendor_num = _make_invoice(
+        vendor_name=_field("ABC Supplies"),
+        invoice_number=_field("42"),
+    )
+    same_vendor_resp = client.post(
+        "/records",
+        files={"file": ("rescan.pdf", OTHER_PDF_BYTES, "application/pdf")},
+        data={"invoice_json": json.dumps(same_vendor_num.model_dump(mode="json"))},
+    )
+    assert same_vendor_resp.status_code == 409
+    assert "SAME_VENDOR_INVOICE" in same_vendor_resp.json()["detail"]
+    assert len(list_records(db_path)) == 1
+
+    # Likely duplicate (different invoice number, reviewed by human) is still permitted
+    distinct_num = _make_invoice(
+        vendor_name=_field("ABC Supplies"),
+        invoice_number=_field("INV-0099"),
+    )
+    distinct_resp = client.post(
+        "/records",
+        files={"file": ("distinct.pdf", OTHER_PDF_BYTES, "application/pdf")},
+        data={"invoice_json": json.dumps(distinct_num.model_dump(mode="json"))},
+    )
+    assert distinct_resp.status_code == 201
+    assert len(list_records(db_path)) == 2
+
+
 def test_database_reset_restricted_to_development_mode(
     isolated_client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
