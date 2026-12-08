@@ -1,0 +1,4 @@
+-r requirements.txt
+Pillow==12.2.0
+reportlab==5.0.0
+pypdf==6.19.0

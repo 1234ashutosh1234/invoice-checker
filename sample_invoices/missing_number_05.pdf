@@ -1,0 +1,112 @@
+%PDF-1.4
+%“Œ‹ž ReportLab Generated PDF document (opensource)
+1 0 obj
+<<
+/F1 2 0 R /F2 3 0 R
+>>
+endobj
+2 0 obj
+<<
+/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
+>>
+endobj
+3 0 obj
+<<
+/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
+>>
+endobj
+4 0 obj
+<<
+/Contents 8 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 7 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+5 0 obj
+<<
+/PageMode /UseNone /Pages 7 0 R /Type /Catalog
+>>
+endobj
+6 0 obj
+<<
+/Author (anonymous) /CreationDate (D:20261209012411+05'00') /Creator (anonymous) /Keywords () /ModDate (D:20261209012411+05'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+  /Subject (unspecified) /Title (untitled) /Trapped /False
+>>
+endobj
+7 0 obj
+<<
+/Count 1 /Kids [ 4 0 R ] /Type /Pages
+>>
+endobj
+8 0 obj
+<<
+/Length 1618
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+BT /F2 20 Tf 24 TL ET
+BT 1 0 0 1 50 786.8898 Tm (INVOICE) Tj T* ET
+BT /F2 12 Tf 14.4 TL ET
+BT 1 0 0 1 50 753.8898 Tm (Harborview Window Cleaning Ltd) Tj T* ET
+BT /F1 10 Tf 12 TL ET
+BT 1 0 0 1 50 737.8898 Tm (5 Pier Walk, Harborview, HV2 1DD) Tj T* ET
+BT 1 0 0 1 345 786.8898 Tm (Invoice Date: 2026-11-25) Tj T* ET
+BT 1 0 0 1 345 769.8898 Tm (Due Date: 2026-12-25) Tj T* ET
+BT 1 0 0 1 345 752.8898 Tm (Currency: GBP) Tj T* ET
+.913725 .933333 .960784 rg
+n 50 680.8898 495 22 re f*
+0 0 0 rg
+BT /F2 10 Tf 12 TL ET
+BT 1 0 0 1 58 686.8898 Tm (Description) Tj T* ET
+BT 1 0 0 1 294.44 686.8898 Tm (Quantity) Tj T* ET
+BT 1 0 0 1 388.32 686.8898 Tm (Unit Price) Tj T* ET
+BT 1 0 0 1 497.23 686.8898 Tm (Amount) Tj T* ET
+BT /F1 10 Tf 12 TL ET
+BT 1 0 0 1 58 662.8898 Tm (Town Hall exterior glazing clean) Tj T* ET
+BT 1 0 0 1 329.44 662.8898 Tm (1) Tj T* ET
+BT 1 0 0 1 398.86 662.8898 Tm (\243100.00) Tj T* ET
+BT 1 0 0 1 498.86 662.8898 Tm (\243100.00) Tj T* ET
+BT 1 0 0 1 58 638.8898 Tm (Public library atrium glass clean) Tj T* ET
+BT 1 0 0 1 329.44 638.8898 Tm (1) Tj T* ET
+BT 1 0 0 1 404.42 638.8898 Tm (\24350.00) Tj T* ET
+BT 1 0 0 1 504.42 638.8898 Tm (\24350.00) Tj T* ET
+n 330 622.8898 m 545 622.8898 l S
+BT /F1 10 Tf 12 TL ET
+BT 1 0 0 1 395.53 602.8898 Tm (Subtotal:) Tj T* ET
+BT 1 0 0 1 498.86 602.8898 Tm (\243150.00) Tj T* ET
+BT /F1 10 Tf 12 TL ET
+BT 1 0 0 1 383.32 582.8898 Tm (VAT \(20%\):) Tj T* ET
+BT 1 0 0 1 504.42 582.8898 Tm (\24330.00) Tj T* ET
+BT /F2 11 Tf 13.2 TL ET
+BT 1 0 0 1 405.058 562.8898 Tm (Total:) Tj T* ET
+BT 1 0 0 1 495.246 562.8898 Tm (\243180.00) Tj T* ET
+ 
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000061 00000 n 
+0000000102 00000 n 
+0000000209 00000 n 
+0000000321 00000 n 
+0000000524 00000 n 
+0000000592 00000 n 
+0000000853 00000 n 
+0000000912 00000 n 
+trailer
+<<
+/ID 
+[<01bf6f279f304c9cc09a9d2f6f361344><01bf6f279f304c9cc09a9d2f6f361344>]
+% ReportLab generated PDF document -- digest (opensource)
+
+/Info 6 0 R
+/Root 5 0 R
+/Size 9
+>>
+startxref
+2581
+%%EOF

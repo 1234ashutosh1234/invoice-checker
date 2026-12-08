@@ -1,0 +1,114 @@
+%PDF-1.4
+%“Œ‹ž ReportLab Generated PDF document (opensource)
+1 0 obj
+<<
+/F1 2 0 R /F2 3 0 R
+>>
+endobj
+2 0 obj
+<<
+/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
+>>
+endobj
+3 0 obj
+<<
+/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
+>>
+endobj
+4 0 obj
+<<
+/Contents 8 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 7 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+5 0 obj
+<<
+/PageMode /UseNone /Pages 7 0 R /Type /Catalog
+>>
+endobj
+6 0 obj
+<<
+/Author (anonymous) /CreationDate (D:20261209012411+05'00') /Creator (anonymous) /Keywords () /ModDate (D:20261209012411+05'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+  /Subject (unspecified) /Title (untitled) /Trapped /False
+>>
+endobj
+7 0 obj
+<<
+/Count 1 /Kids [ 4 0 R ] /Type /Pages
+>>
+endobj
+8 0 obj
+<<
+/Length 1771
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+BT /F2 20 Tf 24 TL ET
+BT 1 0 0 1 50 786.8898 Tm (RECHNUNG / INVOICE) Tj T* ET
+BT /F2 12 Tf 14.4 TL ET
+BT 1 0 0 1 50 753.8898 Tm (Rheinland Office Tech GmbH) Tj T* ET
+BT /F1 10 Tf 12 TL ET
+BT 1 0 0 1 50 737.8898 Tm (Berliner Allee 19, 40212 Duesseldorf, Germany) Tj T* ET
+BT 1 0 0 1 345 786.8898 Tm (Invoice Number: RE-2026-0712) Tj T* ET
+BT 1 0 0 1 345 769.8898 Tm (Invoice Date: 2026-11-18) Tj T* ET
+BT 1 0 0 1 345 752.8898 Tm (Due Date: 2026-12-18) Tj T* ET
+BT 1 0 0 1 345 735.8898 Tm (Currency: EUR) Tj T* ET
+BT 1 0 0 1 345 718.8898 Tm (Purchase Order: PO-7740) Tj T* ET
+.913725 .933333 .960784 rg
+n 50 680.8898 495 22 re f*
+0 0 0 rg
+BT /F2 10 Tf 12 TL ET
+BT 1 0 0 1 58 686.8898 Tm (Description) Tj T* ET
+BT 1 0 0 1 294.44 686.8898 Tm (Quantity) Tj T* ET
+BT 1 0 0 1 388.32 686.8898 Tm (Unit Price) Tj T* ET
+BT 1 0 0 1 497.23 686.8898 Tm (Amount) Tj T* ET
+BT /F1 10 Tf 12 TL ET
+BT 1 0 0 1 58 662.8898 Tm (Conference room microphones) Tj T* ET
+BT 1 0 0 1 329.44 662.8898 Tm (2) Tj T* ET
+BT 1 0 0 1 396.08 662.8898 Tm (450,00 \200) Tj T* ET
+BT 1 0 0 1 496.08 662.8898 Tm (900,00 \200) Tj T* ET
+BT 1 0 0 1 58 638.8898 Tm (Acoustic wall panels) Tj T* ET
+BT 1 0 0 1 329.44 638.8898 Tm (1) Tj T* ET
+BT 1 0 0 1 396.08 638.8898 Tm (334,56 \200) Tj T* ET
+BT 1 0 0 1 496.08 638.8898 Tm (334,56 \200) Tj T* ET
+n 330 622.8898 m 545 622.8898 l S
+BT /F1 10 Tf 12 TL ET
+BT 1 0 0 1 395.53 602.8898 Tm (Subtotal:) Tj T* ET
+BT 1 0 0 1 487.74 602.8898 Tm (1.234,56 \200) Tj T* ET
+BT /F1 10 Tf 12 TL ET
+BT 1 0 0 1 377.77 582.8898 Tm (MwSt \(19%\):) Tj T* ET
+BT 1 0 0 1 496.08 582.8898 Tm (234,57 \200) Tj T* ET
+BT /F2 11 Tf 13.2 TL ET
+BT 1 0 0 1 357.373 562.8898 Tm (Gesamtbetrag:) Tj T* ET
+BT 1 0 0 1 483.014 562.8898 Tm (1.469,13 \200) Tj T* ET
+ 
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000061 00000 n 
+0000000102 00000 n 
+0000000209 00000 n 
+0000000321 00000 n 
+0000000524 00000 n 
+0000000592 00000 n 
+0000000853 00000 n 
+0000000912 00000 n 
+trailer
+<<
+/ID 
+[<74893519aef1b25d92afeee56ae39dd2><74893519aef1b25d92afeee56ae39dd2>]
+% ReportLab generated PDF document -- digest (opensource)
+
+/Info 6 0 R
+/Root 5 0 R
+/Size 9
+>>
+startxref
+2734
+%%EOF

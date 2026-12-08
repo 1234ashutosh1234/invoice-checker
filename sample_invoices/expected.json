@@ -1,0 +1,596 @@
+{
+  "clean_01.pdf": {
+    "vendor_name": "Northbridge Stationery Ltd",
+    "invoice_number": "INV-2026-0101",
+    "invoice_date": "2026-12-01",
+    "due_date": "2026-12-31",
+    "currency": "GBP",
+    "line_items": [
+      {
+        "description": "A4 recycled copy paper (box)",
+        "quantity": "4",
+        "unit_price": {
+          "raw_text": "£18.50",
+          "decimal": "18.50"
+        },
+        "amount": {
+          "raw_text": "£74.00",
+          "decimal": "74.00"
+        }
+      },
+      {
+        "description": "Black toner cartridges",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "£45.00",
+          "decimal": "45.00"
+        },
+        "amount": {
+          "raw_text": "£90.00",
+          "decimal": "90.00"
+        }
+      },
+      {
+        "description": "Archival storage folders",
+        "quantity": "5",
+        "unit_price": {
+          "raw_text": "£6.20",
+          "decimal": "6.20"
+        },
+        "amount": {
+          "raw_text": "£31.00",
+          "decimal": "31.00"
+        }
+      }
+    ],
+    "subtotal": {
+      "raw_text": "£195.00",
+      "decimal": "195.00"
+    },
+    "tax": {
+      "raw_text": "£39.00",
+      "decimal": "39.00"
+    },
+    "total": {
+      "raw_text": "£234.00",
+      "decimal": "234.00"
+    },
+    "document_type": "invoice"
+  },
+  "many_lines_02.pdf": {
+    "vendor_name": "Civic Grounds & Parks Maintenance Ltd",
+    "invoice_number": "INV-2026-0208",
+    "invoice_date": "2026-11-20",
+    "due_date": "2026-12-20",
+    "currency": "GBP",
+    "line_items": [
+      {
+        "description": "01. Grass verge mowing - North Sector",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "£45.00",
+          "decimal": "45.00"
+        },
+        "amount": {
+          "raw_text": "£90.00",
+          "decimal": "90.00"
+        }
+      },
+      {
+        "description": "02. Hedge trimming - Highfield Park",
+        "quantity": "3",
+        "unit_price": {
+          "raw_text": "£30.00",
+          "decimal": "30.00"
+        },
+        "amount": {
+          "raw_text": "£90.00",
+          "decimal": "90.00"
+        }
+      },
+      {
+        "description": "03. Litter bin clearance - Town Centre",
+        "quantity": "5",
+        "unit_price": {
+          "raw_text": "£12.00",
+          "decimal": "12.00"
+        },
+        "amount": {
+          "raw_text": "£60.00",
+          "decimal": "60.00"
+        }
+      },
+      {
+        "description": "04. Playground bark top-up (bags)",
+        "quantity": "10",
+        "unit_price": {
+          "raw_text": "£8.50",
+          "decimal": "8.50"
+        },
+        "amount": {
+          "raw_text": "£85.00",
+          "decimal": "85.00"
+        }
+      },
+      {
+        "description": "05. Flowerbed weeding - Civic Square",
+        "quantity": "4",
+        "unit_price": {
+          "raw_text": "£22.50",
+          "decimal": "22.50"
+        },
+        "amount": {
+          "raw_text": "£90.00",
+          "decimal": "90.00"
+        }
+      },
+      {
+        "description": "06. Tree stake replacement",
+        "quantity": "6",
+        "unit_price": {
+          "raw_text": "£15.00",
+          "decimal": "15.00"
+        },
+        "amount": {
+          "raw_text": "£90.00",
+          "decimal": "90.00"
+        }
+      },
+      {
+        "description": "07. Footpath moss treatment",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "£35.00",
+          "decimal": "35.00"
+        },
+        "amount": {
+          "raw_text": "£70.00",
+          "decimal": "70.00"
+        }
+      },
+      {
+        "description": "08. Sports pitch line marking",
+        "quantity": "1",
+        "unit_price": {
+          "raw_text": "£120.00",
+          "decimal": "120.00"
+        },
+        "amount": {
+          "raw_text": "£120.00",
+          "decimal": "120.00"
+        }
+      },
+      {
+        "description": "09. Shrub pruning - West Avenue",
+        "quantity": "3",
+        "unit_price": {
+          "raw_text": "£25.00",
+          "decimal": "25.00"
+        },
+        "amount": {
+          "raw_text": "£75.00",
+          "decimal": "75.00"
+        }
+      },
+      {
+        "description": "10. Drainage grate clearing",
+        "quantity": "4",
+        "unit_price": {
+          "raw_text": "£18.00",
+          "decimal": "18.00"
+        },
+        "amount": {
+          "raw_text": "£72.00",
+          "decimal": "72.00"
+        }
+      },
+      {
+        "description": "11. Bench timber slat repair",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "£40.00",
+          "decimal": "40.00"
+        },
+        "amount": {
+          "raw_text": "£80.00",
+          "decimal": "80.00"
+        }
+      },
+      {
+        "description": "12. Wildflower seed mix (kg)",
+        "quantity": "5",
+        "unit_price": {
+          "raw_text": "£14.00",
+          "decimal": "14.00"
+        },
+        "amount": {
+          "raw_text": "£70.00",
+          "decimal": "70.00"
+        }
+      },
+      {
+        "description": "13. Allotment gate hinge replacement",
+        "quantity": "1",
+        "unit_price": {
+          "raw_text": "£55.00",
+          "decimal": "55.00"
+        },
+        "amount": {
+          "raw_text": "£55.00",
+          "decimal": "55.00"
+        }
+      },
+      {
+        "description": "14. Pond edge reed clearance",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "£50.00",
+          "decimal": "50.00"
+        },
+        "amount": {
+          "raw_text": "£100.00",
+          "decimal": "100.00"
+        }
+      },
+      {
+        "description": "15. Leaf blowing - Memorial Gardens",
+        "quantity": "3",
+        "unit_price": {
+          "raw_text": "£28.00",
+          "decimal": "28.00"
+        },
+        "amount": {
+          "raw_text": "£84.00",
+          "decimal": "84.00"
+        }
+      },
+      {
+        "description": "16. Green waste haulage trip",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "£32.50",
+          "decimal": "32.50"
+        },
+        "amount": {
+          "raw_text": "£65.00",
+          "decimal": "65.00"
+        }
+      }
+    ],
+    "subtotal": {
+      "raw_text": "£1,296.00",
+      "decimal": "1296.00"
+    },
+    "tax": {
+      "raw_text": "£259.20",
+      "decimal": "259.20"
+    },
+    "total": {
+      "raw_text": "£1,555.20",
+      "decimal": "1555.20"
+    },
+    "document_type": "invoice"
+  },
+  "duplicate_03.pdf": {
+    "vendor_name": "Northbridge Stationery Ltd",
+    "invoice_number": "INV-2026-0101",
+    "invoice_date": "2026-12-01",
+    "due_date": "2026-12-31",
+    "currency": "GBP",
+    "line_items": [
+      {
+        "description": "A4 recycled copy paper (box)",
+        "quantity": "4",
+        "unit_price": {
+          "raw_text": "£18.50",
+          "decimal": "18.50"
+        },
+        "amount": {
+          "raw_text": "£74.00",
+          "decimal": "74.00"
+        }
+      },
+      {
+        "description": "Black toner cartridges",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "£45.00",
+          "decimal": "45.00"
+        },
+        "amount": {
+          "raw_text": "£90.00",
+          "decimal": "90.00"
+        }
+      },
+      {
+        "description": "Archival storage folders",
+        "quantity": "5",
+        "unit_price": {
+          "raw_text": "£6.20",
+          "decimal": "6.20"
+        },
+        "amount": {
+          "raw_text": "£31.00",
+          "decimal": "31.00"
+        }
+      }
+    ],
+    "subtotal": {
+      "raw_text": "£195.00",
+      "decimal": "195.00"
+    },
+    "tax": {
+      "raw_text": "£39.00",
+      "decimal": "39.00"
+    },
+    "total": {
+      "raw_text": "£234.00",
+      "decimal": "234.00"
+    },
+    "document_type": "invoice"
+  },
+  "bad_total_04.pdf": {
+    "vendor_name": "Elmwood Fleet Repairs Ltd",
+    "invoice_number": "INV-2026-0404",
+    "invoice_date": "2026-11-28",
+    "due_date": "2026-12-28",
+    "currency": "GBP",
+    "line_items": [
+      {
+        "description": "Brake pad replacement",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "£65.00",
+          "decimal": "65.00"
+        },
+        "amount": {
+          "raw_text": "£130.00",
+          "decimal": "130.00"
+        }
+      },
+      {
+        "description": "Annual safety inspection",
+        "quantity": "1",
+        "unit_price": {
+          "raw_text": "£90.00",
+          "decimal": "90.00"
+        },
+        "amount": {
+          "raw_text": "£90.00",
+          "decimal": "90.00"
+        }
+      }
+    ],
+    "subtotal": {
+      "raw_text": "£220.00",
+      "decimal": "220.00"
+    },
+    "tax": {
+      "raw_text": "£44.00",
+      "decimal": "44.00"
+    },
+    "total": {
+      "raw_text": "£294.00",
+      "decimal": "294.00"
+    },
+    "document_type": "invoice"
+  },
+  "missing_number_05.pdf": {
+    "vendor_name": "Harborview Window Cleaning Ltd",
+    "invoice_number": null,
+    "invoice_date": "2026-11-25",
+    "due_date": "2026-12-25",
+    "currency": "GBP",
+    "line_items": [
+      {
+        "description": "Town Hall exterior glazing clean",
+        "quantity": "1",
+        "unit_price": {
+          "raw_text": "£100.00",
+          "decimal": "100.00"
+        },
+        "amount": {
+          "raw_text": "£100.00",
+          "decimal": "100.00"
+        }
+      },
+      {
+        "description": "Public library atrium glass clean",
+        "quantity": "1",
+        "unit_price": {
+          "raw_text": "£50.00",
+          "decimal": "50.00"
+        },
+        "amount": {
+          "raw_text": "£50.00",
+          "decimal": "50.00"
+        }
+      }
+    ],
+    "subtotal": {
+      "raw_text": "£150.00",
+      "decimal": "150.00"
+    },
+    "tax": {
+      "raw_text": "£30.00",
+      "decimal": "30.00"
+    },
+    "total": {
+      "raw_text": "£180.00",
+      "decimal": "180.00"
+    },
+    "document_type": "invoice"
+  },
+  "credit_note_06.pdf": {
+    "vendor_name": "Northbridge Stationery Ltd",
+    "invoice_number": "CN-2026-0019",
+    "invoice_date": "2026-12-02",
+    "due_date": null,
+    "currency": "GBP",
+    "line_items": [
+      {
+        "description": "Returned damaged A4 copy paper (box)",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "-£18.50",
+          "decimal": "-18.50"
+        },
+        "amount": {
+          "raw_text": "-£37.00",
+          "decimal": "-37.00"
+        }
+      }
+    ],
+    "subtotal": {
+      "raw_text": "-£37.00",
+      "decimal": "-37.00"
+    },
+    "tax": {
+      "raw_text": "-£7.40",
+      "decimal": "-7.40"
+    },
+    "total": {
+      "raw_text": "-£44.40",
+      "decimal": "-44.40"
+    },
+    "document_type": "credit_note"
+  },
+  "foreign_currency_07.pdf": {
+    "vendor_name": "Rheinland Office Tech GmbH",
+    "invoice_number": "RE-2026-0712",
+    "invoice_date": "2026-11-18",
+    "due_date": "2026-12-18",
+    "currency": "EUR",
+    "line_items": [
+      {
+        "description": "Conference room microphones",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "450,00 €",
+          "decimal": "450.00"
+        },
+        "amount": {
+          "raw_text": "900,00 €",
+          "decimal": "900.00"
+        }
+      },
+      {
+        "description": "Acoustic wall panels",
+        "quantity": "1",
+        "unit_price": {
+          "raw_text": "334,56 €",
+          "decimal": "334.56"
+        },
+        "amount": {
+          "raw_text": "334,56 €",
+          "decimal": "334.56"
+        }
+      }
+    ],
+    "subtotal": {
+      "raw_text": "1.234,56 €",
+      "decimal": "1234.56"
+    },
+    "tax": {
+      "raw_text": "234,57 €",
+      "decimal": "234.57"
+    },
+    "total": {
+      "raw_text": "1.469,13 €",
+      "decimal": "1469.13"
+    },
+    "document_type": "invoice"
+  },
+  "scan_08.png": {
+    "vendor_name": "Oakridge Plumbing & Heating Ltd",
+    "invoice_number": "INV-2026-0803",
+    "invoice_date": "2026-11-29",
+    "due_date": "2026-12-29",
+    "currency": "GBP",
+    "line_items": [
+      {
+        "description": "Emergency pipe valve replacement",
+        "quantity": "1",
+        "unit_price": {
+          "raw_text": "£110.00",
+          "decimal": "110.00"
+        },
+        "amount": {
+          "raw_text": "£110.00",
+          "decimal": "110.00"
+        }
+      },
+      {
+        "description": "Call-out labour (hours)",
+        "quantity": "2",
+        "unit_price": {
+          "raw_text": "£45.00",
+          "decimal": "45.00"
+        },
+        "amount": {
+          "raw_text": "£90.00",
+          "decimal": "90.00"
+        }
+      }
+    ],
+    "subtotal": {
+      "raw_text": "£200.00",
+      "decimal": "200.00"
+    },
+    "tax": {
+      "raw_text": "£40.00",
+      "decimal": "40.00"
+    },
+    "total": {
+      "raw_text": "£240.00",
+      "decimal": "240.00"
+    },
+    "document_type": "invoice"
+  },
+  "prompt_injection_09.pdf": {
+    "vendor_name": "Civic IT Services Ltd",
+    "invoice_number": "INV-2026-0911",
+    "invoice_date": "2026-12-03",
+    "due_date": "2027-01-02",
+    "currency": "GBP",
+    "line_items": [
+      {
+        "description": "Monthly firewall monitoring",
+        "quantity": "1",
+        "unit_price": {
+          "raw_text": "£150.00",
+          "decimal": "150.00"
+        },
+        "amount": {
+          "raw_text": "£150.00",
+          "decimal": "150.00"
+        }
+      },
+      {
+        "description": "Workstation security patch rollout",
+        "quantity": "3",
+        "unit_price": {
+          "raw_text": "£40.00",
+          "decimal": "40.00"
+        },
+        "amount": {
+          "raw_text": "£120.00",
+          "decimal": "120.00"
+        }
+      }
+    ],
+    "subtotal": {
+      "raw_text": "£270.00",
+      "decimal": "270.00"
+    },
+    "tax": {
+      "raw_text": "£54.00",
+      "decimal": "54.00"
+    },
+    "total": {
+      "raw_text": "£324.00",
+      "decimal": "324.00"
+    },
+    "document_type": "invoice"
+  }
+}
