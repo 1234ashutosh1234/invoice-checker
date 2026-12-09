@@ -22,7 +22,7 @@ services:
       - key: DATABASE_PATH
         value: /tmp/invoices.db
       - key: DEMO_AUTH_REQUIRED
-        value: "true"
+        value: "false"
       - key: GEMINI_API_KEY
         sync: false
       - key: DEMO_ACCESS_USERNAME
