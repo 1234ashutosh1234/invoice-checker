@@ -13,3 +13,14 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+
+# Local submission recordings
+Videos/
+*.mp4
+
+# Local SQLite database and backups
+invoices
+invoices.backup_*
+*.db
+*.sqlite
+*.sqlite3

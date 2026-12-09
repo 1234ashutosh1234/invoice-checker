@@ -45,6 +45,8 @@ const state = {
   analysis: null,
   recordedCurrentUpload: false,
   isBusy: false,
+  cooldownActive: false,
+  isRefreshingHistory: false,
 };
 
 const els = {};
@@ -67,6 +69,11 @@ function cacheElements() {
     "preview-unsupported",
     "review-empty",
     "loading-panel",
+    "loading-stage",
+    "loading-subtitle",
+    "analysis-error-panel",
+    "analysis-error-message",
+    "retry-analyze-btn",
     "results-container",
     "verdict-banner",
     "verdict-icon",
@@ -81,6 +88,7 @@ function cacheElements() {
     "record-btn",
     "record-feedback",
     "refresh-history-btn",
+    "history-status",
     "history-error",
     "history-body",
   ];
@@ -114,16 +122,76 @@ function hasConfirmedDuplicate(analysis) {
   );
 }
 
+const ANALYZE_STAGES = [
+  {
+    delayMs: 0,
+    title: "Reading invoice...",
+    subtitle: "Preparing uploaded PDF or image bytes cleanly.",
+  },
+  {
+    delayMs: 400,
+    title: "Extracting invoice fields...",
+    subtitle: "Parsing structured invoice fields and line items.",
+  },
+  {
+    delayMs: 2200,
+    title: "Checking calculations and duplicates...",
+    subtitle: "Verifying Decimal arithmetic, dates, and SQLite history.",
+  },
+];
+
+let analyzeStageTimers = [];
+let cooldownCountdownTimer = null;
+
+function clearCooldownCountdown() {
+  if (cooldownCountdownTimer !== null) {
+    clearInterval(cooldownCountdownTimer);
+    cooldownCountdownTimer = null;
+  }
+}
+
+function clearAnalyzeStageTimers() {
+  for (const id of analyzeStageTimers) {
+    clearTimeout(id);
+  }
+  analyzeStageTimers = [];
+}
+
+function startAnalyzeStageMessages() {
+  clearAnalyzeStageTimers();
+  for (const stage of ANALYZE_STAGES) {
+    if (stage.delayMs === 0) {
+      els["loading-stage"].textContent = stage.title;
+      els["loading-subtitle"].textContent = stage.subtitle;
+    } else {
+      const timerId = setTimeout(() => {
+        if (state.isBusy && !els["loading-panel"].hidden) {
+          els["loading-stage"].textContent = stage.title;
+          els["loading-subtitle"].textContent = stage.subtitle;
+        }
+      }, stage.delayMs);
+      analyzeStageTimers.push(timerId);
+    }
+  }
+}
+
 function setBusy(busy, isAnalyzing = false) {
   state.isBusy = busy;
   const confirmedDuplicate = hasConfirmedDuplicate(state.analysis);
+  const blockAnalyze = busy || !state.selectedFile || state.cooldownActive;
   els["browse-btn"].disabled = busy;
-  els["analyze-btn"].disabled = busy || !state.selectedFile;
+  els["analyze-btn"].disabled = blockAnalyze;
+  els["retry-analyze-btn"].disabled = blockAnalyze;
   els["reset-upload-btn"].disabled = busy;
-  els["refresh-history-btn"].disabled = busy;
+  els["refresh-history-btn"].disabled = busy || state.isRefreshingHistory;
   els["record-btn"].disabled =
     busy || !state.analysis || state.recordedCurrentUpload || confirmedDuplicate;
   els["loading-panel"].hidden = !(busy && isAnalyzing);
+  if (busy && isAnalyzing) {
+    startAnalyzeStageMessages();
+  } else {
+    clearAnalyzeStageTimers();
+  }
 }
 
 function showUploadError(message) {
@@ -134,6 +202,71 @@ function showUploadError(message) {
 function clearUploadError() {
   els["upload-error"].textContent = "";
   els["upload-error"].hidden = true;
+}
+
+function formatCooldownMessage(seconds) {
+  const unit = seconds === 1 ? "second" : "seconds";
+  return `Invoice analysis is temporarily cooling down after repeated service overload. Your invoice has not been recorded. Please try again in ${seconds} ${unit}.`;
+}
+
+function showAnalysisError(message, retryAfterSeconds = null) {
+  clearCooldownCountdown();
+  state.cooldownActive = false;
+  els["review-empty"].hidden = true;
+  els["results-container"].hidden = true;
+
+  const match =
+    typeof message === "string"
+      ? message.match(/Please try again in (\d+) second/i)
+      : null;
+  let remaining =
+    typeof retryAfterSeconds === "number" &&
+    Number.isFinite(retryAfterSeconds) &&
+    retryAfterSeconds > 0
+      ? Math.floor(retryAfterSeconds)
+      : match
+        ? parseInt(match[1], 10)
+        : 0;
+
+  if (Number.isFinite(remaining) && remaining > 0) {
+    state.cooldownActive = true;
+    const isCooldownMsg = typeof message === "string" && /cooling down/i.test(message);
+    els["analysis-error-message"].textContent =
+      isCooldownMsg || /temporarily (unavailable|busy)/i.test(String(message || ""))
+        ? formatCooldownMessage(remaining)
+        : message;
+    els["analysis-error-panel"].hidden = false;
+
+    const deadlineMs = Date.now() + remaining * 1000;
+    cooldownCountdownTimer = setInterval(() => {
+      const secsLeft = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+      if (secsLeft <= 0) {
+        clearCooldownCountdown();
+        state.cooldownActive = false;
+        els["analysis-error-message"].textContent =
+          "Cooldown finished. Your invoice has not been recorded. Click Try again when ready.";
+        setBusy(state.isBusy, false);
+        if (els["retry-analyze-btn"]) {
+          els["retry-analyze-btn"].textContent = "Try again";
+        }
+        return;
+      }
+      if (secsLeft !== remaining) {
+        remaining = secsLeft;
+        els["analysis-error-message"].textContent = formatCooldownMessage(remaining);
+      }
+    }, 250);
+  } else {
+    els["analysis-error-message"].textContent = message;
+    els["analysis-error-panel"].hidden = false;
+  }
+}
+
+function clearAnalysisError() {
+  clearCooldownCountdown();
+  state.cooldownActive = false;
+  els["analysis-error-message"].textContent = "";
+  els["analysis-error-panel"].hidden = true;
 }
 
 function showRecordFeedback(message, isError) {
@@ -199,6 +332,7 @@ function selectFile(file) {
   if (!file || state.isBusy) return;
 
   clearUploadError();
+  clearAnalysisError();
   clearRecordFeedback();
   state.selectedFile = file;
   state.analysis = null;
@@ -234,6 +368,7 @@ function resetUpload() {
   els["results-container"].hidden = true;
   els["review-empty"].hidden = false;
   clearUploadError();
+  clearAnalysisError();
   clearRecordFeedback();
   els["record-help"].textContent = DEFAULT_RECORD_HELP;
   renderPreview(null);
@@ -554,6 +689,7 @@ function renderChecks(checks) {
 function renderAnalysis(analysis) {
   state.analysis = analysis;
   els["loading-panel"].hidden = true;
+  clearAnalysisError();
   els["review-empty"].hidden = true;
   els["results-container"].hidden = false;
 
@@ -574,7 +710,7 @@ function renderAnalysis(analysis) {
 }
 
 async function analyzeSelectedFile() {
-  if (!state.selectedFile || state.isBusy) return;
+  if (!state.selectedFile || state.isBusy || state.cooldownActive) return;
 
   if (state.selectedFile.size === 0) {
     showUploadError("Cannot analyze an empty file (0 bytes).");
@@ -586,6 +722,7 @@ async function analyzeSelectedFile() {
   }
 
   clearUploadError();
+  clearAnalysisError();
   clearRecordFeedback();
   state.analysis = null;
   state.recordedCurrentUpload = false;
@@ -603,15 +740,20 @@ async function analyzeSelectedFile() {
     });
     if (!response.ok) {
       const msg = await extractErrorMessage(response, "Unable to analyze invoice");
-      showUploadError(msg);
-      els["review-empty"].hidden = false;
+      const retryHeader = response.headers ? response.headers.get("Retry-After") : null;
+      const parsedRetry = retryHeader !== null ? parseInt(retryHeader, 10) : NaN;
+      const retryAfterSeconds =
+        Number.isFinite(parsedRetry) && parsedRetry > 0 ? parsedRetry : null;
+      clearUploadError();
+      showAnalysisError(msg, retryAfterSeconds);
       return;
     }
     const analysis = await response.json();
     renderAnalysis(analysis);
   } catch (_) {
-    showUploadError("Could not reach the server to analyze this invoice. Please try again.");
-    els["review-empty"].hidden = false;
+    const netMsg = "Could not reach the server to analyze this invoice. Please try again.";
+    clearUploadError();
+    showAnalysisError(netMsg);
   } finally {
     setBusy(false, false);
   }
@@ -654,7 +796,7 @@ async function recordReviewedInvoice() {
       `Recorded as reviewed (Record #${record.id}, status: ${record.status}).`,
       false
     );
-    await loadHistory();
+    await loadHistory({ announce: true });
   } catch (_) {
     showRecordFeedback("Could not reach the server to save this invoice record.", true);
   } finally {
@@ -698,21 +840,82 @@ function renderHistory(records) {
   }
 }
 
-async function loadHistory() {
-  els["history-error"].hidden = true;
+function setHistoryRefreshing(refreshing) {
+  state.isRefreshingHistory = refreshing;
+  const btn = els["refresh-history-btn"];
+  const statusEl = els["history-status"];
+  if (btn) {
+    btn.disabled = state.isBusy || refreshing;
+    btn.textContent = refreshing ? "Refreshing..." : "Refresh history";
+    btn.setAttribute("aria-busy", refreshing ? "true" : "false");
+  }
+  if (statusEl && refreshing) {
+    statusEl.textContent = "Refreshing recorded invoice history...";
+    statusEl.hidden = false;
+  }
+}
+
+async function loadHistory({ announce = false } = {}) {
+  if (state.isRefreshingHistory) {
+    return false;
+  }
+
+  const errorEl = els["history-error"];
+  const statusEl = els["history-status"];
+  if (errorEl) {
+    errorEl.textContent = "";
+    errorEl.hidden = true;
+  }
+  setHistoryRefreshing(true);
+
   try {
-    const response = await fetch("/records");
+    const response = await fetch("/records", {
+      method: "GET",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
     if (!response.ok) {
       const msg = await extractErrorMessage(response, "Could not load recorded history");
-      els["history-error"].textContent = msg;
-      els["history-error"].hidden = false;
-      return;
+      if (errorEl) {
+        errorEl.textContent = msg;
+        errorEl.hidden = false;
+      }
+      if (statusEl) {
+        statusEl.textContent = "";
+        statusEl.hidden = true;
+      }
+      return false;
     }
+
     const records = await response.json();
+    if (!Array.isArray(records)) {
+      throw new Error("Invalid history response format");
+    }
     renderHistory(records);
+
+    if (statusEl) {
+      if (announce) {
+        const countLabel = records.length === 1 ? "1 record" : `${records.length} records`;
+        statusEl.textContent = `History refreshed (${countLabel}).`;
+        statusEl.hidden = false;
+      } else {
+        statusEl.textContent = "";
+        statusEl.hidden = true;
+      }
+    }
+    return true;
   } catch (_) {
-    els["history-error"].textContent = "Could not reach the server to load history.";
-    els["history-error"].hidden = false;
+    if (errorEl) {
+      errorEl.textContent = "Could not reach the server to load history.";
+      errorEl.hidden = false;
+    }
+    if (statusEl) {
+      statusEl.textContent = "";
+      statusEl.hidden = true;
+    }
+    return false;
+  } finally {
+    setHistoryRefreshing(false);
   }
 }
 
@@ -772,10 +975,21 @@ function wireEvents() {
     }
   });
 
-  els["analyze-btn"].addEventListener("click", analyzeSelectedFile);
-  els["reset-upload-btn"].addEventListener("click", resetUpload);
-  els["record-btn"].addEventListener("click", recordReviewedInvoice);
-  els["refresh-history-btn"].addEventListener("click", loadHistory);
+  if (els["analyze-btn"]) {
+    els["analyze-btn"].addEventListener("click", analyzeSelectedFile);
+  }
+  if (els["retry-analyze-btn"]) {
+    els["retry-analyze-btn"].addEventListener("click", analyzeSelectedFile);
+  }
+  if (els["reset-upload-btn"]) {
+    els["reset-upload-btn"].addEventListener("click", resetUpload);
+  }
+  if (els["record-btn"]) {
+    els["record-btn"].addEventListener("click", recordReviewedInvoice);
+  }
+  if (els["refresh-history-btn"]) {
+    els["refresh-history-btn"].addEventListener("click", () => loadHistory({ announce: true }));
+  }
 
   window.addEventListener("beforeunload", revokePreviewUrl);
 }

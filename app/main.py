@@ -1,14 +1,16 @@
 from contextlib import asynccontextmanager
 from decimal import Decimal
 import json
+import logging
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
+import time
 from typing import Optional
 from urllib.parse import unquote
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -30,8 +32,12 @@ from app.duplicates import (
 )
 from app.extractor import (
     MAX_FILE_SIZE_BYTES,
+    ExtractionMetrics,
     ExtractorError,
+    clear_last_extraction_metrics,
+    close_gemini_client,
     extract_invoice,
+    get_last_extraction_metrics,
     validate_upload,
 )
 from app.models import HealthResponse, Invoice
@@ -71,10 +77,16 @@ def _sanitize_filename(filename: Optional[str]) -> Optional[str]:
     return cleaned[:255]
 
 
+logger = logging.getLogger(__name__)
+
+
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI):
     init_db(Path(getattr(fastapi_app.state, "db_path", DEFAULT_DB_PATH)))
-    yield
+    try:
+        yield
+    finally:
+        close_gemini_client()
 
 
 app = FastAPI(
@@ -131,28 +143,68 @@ async def extract_invoice_endpoint(file: UploadFile = File(...)) -> Invoice:
             file.content_type or "",
         )
     except ExtractorError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        headers = (
+            {"Retry-After": str(exc.retry_after_seconds)}
+            if getattr(exc, "retry_after_seconds", None) is not None
+            else None
+        )
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail=exc.message,
+            headers=headers,
+        ) from exc
+
+
+def _run_extract_in_worker(
+    file_bytes: bytes, mime_type: str
+) -> tuple[Invoice, Optional[ExtractionMetrics]]:
+    clear_last_extraction_metrics()
+    invoice = extract_invoice(file_bytes, mime_type)
+    return invoice, get_last_extraction_metrics()
 
 
 @app.post("/analyze", response_model=AnalyzeResponse)
 async def analyze_invoice_endpoint(file: UploadFile = File(...)) -> AnalyzeResponse:
     """Run extraction, deterministic validation, and SQLite duplicate detection."""
+    analysis_start = time.perf_counter()
+
+    prep_start = time.perf_counter()
     file_bytes = await _read_bounded_upload(file)
+    file_hash = compute_file_hash(file_bytes)
+    safe_filename = _sanitize_filename(file.filename)
+    file_prep_ms = (time.perf_counter() - prep_start) * 1000.0
+
+    extract_start = time.perf_counter()
     try:
-        invoice = await run_in_threadpool(
-            extract_invoice,
+        invoice, metrics = await run_in_threadpool(
+            _run_extract_in_worker,
             file_bytes,
             file.content_type or "",
         )
     except ExtractorError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        headers = (
+            {"Retry-After": str(exc.retry_after_seconds)}
+            if getattr(exc, "retry_after_seconds", None) is not None
+            else None
+        )
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail=exc.message,
+            headers=headers,
+        ) from exc
+    extract_wall_ms = (time.perf_counter() - extract_start) * 1000.0
 
-    file_hash = compute_file_hash(file_bytes)
-    safe_filename = _sanitize_filename(file.filename)
     db_path = _get_db_path()
-    analysis_id = save_pending_analysis(invoice, file_hash=file_hash, db_path=db_path)
+
+    validation_start = time.perf_counter()
     validation = validate_invoice(invoice)
+    validation_ms = (time.perf_counter() - validation_start) * 1000.0
+
+    duplicates_start = time.perf_counter()
     duplicates = find_duplicates(invoice, file_hash=file_hash, db_path=db_path)
+    duplicates_ms = (time.perf_counter() - duplicates_start) * 1000.0
+
+    analysis_id = save_pending_analysis(invoice, file_hash=file_hash, db_path=db_path)
 
     confirmed_dup = any(
         d.match_type in ("EXACT_FILE", "SAME_VENDOR_INVOICE") for d in duplicates
@@ -175,6 +227,32 @@ async def analyze_invoice_endpoint(file: UploadFile = File(...)) -> AnalyzeRespo
         if msg not in seen:
             seen.add(msg)
             combined_reasons.append(msg)
+
+    total_ms = (time.perf_counter() - analysis_start) * 1000.0
+    pdf_text_ms = metrics.pdf_text_ms if metrics is not None else 0.0
+    gemini_ms = metrics.gemini_ms if metrics is not None else extract_wall_ms
+    route = metrics.route if metrics is not None else "unknown"
+    page_count = metrics.page_count if metrics is not None else None
+    verified_mime = metrics.mime_type if metrics is not None else (file.content_type or "")
+    model_used = metrics.model_used if metrics is not None else "mocked"
+    used_fallback = metrics.used_fallback if metrics is not None else False
+
+    logger.info(
+        "Analysis timing: model=%s fallback=%s route=%s mime=%s size_bytes=%d pages=%s file_prep_ms=%.1f "
+        "pdf_text_ms=%.1f gemini_ms=%.1f validation_ms=%.1f duplicate_ms=%.1f total_ms=%.1f",
+        model_used,
+        used_fallback,
+        route,
+        verified_mime,
+        len(file_bytes),
+        page_count,
+        file_prep_ms,
+        pdf_text_ms,
+        gemini_ms,
+        validation_ms,
+        duplicates_ms,
+        total_ms,
+    )
 
     return AnalyzeResponse(
         analysis_id=analysis_id,
@@ -206,7 +284,16 @@ async def create_record_endpoint(
     try:
         validate_upload(file_bytes, file.content_type or "")
     except ExtractorError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        headers = (
+            {"Retry-After": str(exc.retry_after_seconds)}
+            if getattr(exc, "retry_after_seconds", None) is not None
+            else None
+        )
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail=exc.message,
+            headers=headers,
+        ) from exc
 
     # Always compute SHA-256 on the backend from uploaded bytes; never trust client hashes.
     file_hash = compute_file_hash(file_bytes)
@@ -247,8 +334,10 @@ async def create_record_endpoint(
 
 
 @app.get("/records", response_model=list[InvoiceRecord])
-def get_records_endpoint() -> list[InvoiceRecord]:
-    """Return all recorded invoice history entries."""
+def get_records_endpoint(response: Response) -> list[InvoiceRecord]:
+    """Return all recorded invoice history entries without HTTP caching."""
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
     return list_records(db_path=_get_db_path())
 
 

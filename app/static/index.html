@@ -125,11 +125,19 @@
         <div id="loading-panel" class="loading-panel" role="status" aria-live="polite" hidden>
           <div class="spinner" aria-hidden="true"></div>
           <div>
-            <p class="loading-title">Analyzing invoice...</p>
-            <p class="loading-subtitle">
-              Extracting printed fields with Gemini, verifying Decimal arithmetic, and checking SQLite history.
+            <p id="loading-stage" class="loading-title">Reading invoice...</p>
+            <p id="loading-subtitle" class="loading-subtitle">
+              Sending document securely for extraction and deterministic checks.
             </p>
           </div>
+        </div>
+
+        <div id="analysis-error-panel" class="alert alert-error analysis-error-panel" role="alert" hidden>
+          <p class="analysis-error-title">Analysis could not be completed</p>
+          <p id="analysis-error-message" class="analysis-error-message"></p>
+          <button id="retry-analyze-btn" type="button" class="btn btn-primary btn-sm">
+            Try again
+          </button>
         </div>
 
         <div id="results-container" class="results-container" hidden>
@@ -213,6 +221,7 @@
         </button>
       </div>
 
+      <p id="history-status" class="panel-subtitle" role="status" aria-live="polite" hidden></p>
       <div id="history-error" class="alert alert-error" role="alert" hidden></div>
 
       <div class="table-scroll">
@@ -236,6 +245,6 @@
     </section>
   </main>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

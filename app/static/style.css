@@ -332,6 +332,19 @@ h1 {
   color: var(--pass-text);
 }
 
+.analysis-error-panel {
+  margin-top: 0;
+}
+
+.analysis-error-title {
+  margin: 0 0 0.3rem;
+  font-weight: 700;
+}
+
+.analysis-error-message {
+  margin: 0 0 0.75rem;
+}
+
 .empty-state {
   padding: 2rem 1.25rem;
   border: 1px dashed var(--border);
