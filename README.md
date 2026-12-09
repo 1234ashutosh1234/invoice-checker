@@ -99,7 +99,7 @@ Every operational assumption is recorded in [docs/QUESTIONS\_AND\_ASSUMPTIONS.md
     <td width="50%">
       <p><strong>Full 9-file synthetic suite</strong></p>
       <p>Also covers a 16-line 2-page PDF, European EUR formatting, a 3°-rotated noisy PNG scan, and a prompt-injection invoice.</p>
-      <p><a href="sample\_invoices/README.md">Explore the sample invoice dataset →</a></p>
+      <p><a href="sample_invoices/README.md">Explore the sample invoice dataset →</a></p>
     </td>
   </tr>
 </table>
@@ -222,7 +222,7 @@ The project deploys from [render.yaml](render.yaml) on Render's Free tier (`coun
 * `GEMINI\_API\_KEY`, `DEMO\_ACCESS\_USERNAME`, `DEMO\_ACCESS\_PASSWORD` declared with `sync: false` (never committed)
 
 > \*\*Important public-demo \& Render Free notices:\*\*
-> 1. \*\*No login enabled on public demo:\*\* Although optional constant-time HTTP Basic Authentication (`DEMO\_AUTH\_REQUIRED`) is built into \[app/main.py](app/main.py), `render.yaml` sets `DEMO\_AUTH\_REQUIRED=false`. All UI and extraction endpoints (`/`, `/extract`, `/analyze`, `/records`, `/docs`) are currently \*\*publicly accessible without login\*\*, and there is \*\*no per-IP rate limiting\*\*—so open traffic directly consumes the configured `GEMINI\_API\_KEY` quota. Only use synthetic non-confidential invoices on the demo.
+> 1. \*\*No login enabled on public demo:\*\* Although optional constant-time HTTP Basic Authentication (`DEMO\_AUTH\_REQUIRED`) is built into [app/main.py](app/main.py), `render.yaml` sets `DEMO\_AUTH\_REQUIRED=false`. All UI and extraction endpoints (`/`, `/extract`, `/analyze`, `/records`, `/docs`) are currently \*\*publicly accessible without login\*\*, and there is \*\*no per-IP rate limiting\*\*—so open traffic directly consumes the configured `GEMINI\_API\_KEY` quota. Only use synthetic non-confidential invoices on the demo.
 > 2. \*\*Temporary `/tmp/invoices.db` storage \& cold starts:\*\* Render Free has no persistent disk. Recorded invoices and pending analysis IDs in `/tmp/invoices.db` persist only while the container remains warm and are \*\*wiped whenever the Free service spins down from inactivity, restarts, or redeploys\*\*. Cold starts after idle sleep typically take \~30–60 seconds.
 
 \---
@@ -293,7 +293,7 @@ The project deploys from [render.yaml](render.yaml) on Render's Free tier (`coun
 
 ### Recorded 3–5 minute walkthrough
 
-**Click the image below to watch the complete project demonstration.**
+**Click the image or link below to watch the complete project demonstration.**
 
 <p align="center">
   <a href="https://drive.google.com/file/d/1adNmSewkEq8AebeaOWWoAsK4fSKb1NB7/view">
@@ -301,13 +301,12 @@ The project deploys from [render.yaml](render.yaml) on Render's Free tier (`coun
          alt="Click to watch Council Invoice Checker demo"
          width="760">
   </a>
-  <br>
-  <a href="https://drive.google.com/file/d/1adNmSewkEq8AebeaOWWoAsK4fSKb1NB7/view">
-    <strong>▶ WATCH THE FULL COUNCIL INVOICE CHECKER DEMO</strong>
-  </a>
 </p>
 
+**[▶ WATCH THE FULL COUNCIL INVOICE CHECKER DEMO](https://drive.google.com/file/d/1adNmSewkEq8AebeaOWWoAsK4fSKb1NB7/view)**
+
 Follow the [3–5 minute demo script](docs/DEMO_SCRIPT.md).
+
 ---
 
 ## Final Assignment Compliance Checklist
