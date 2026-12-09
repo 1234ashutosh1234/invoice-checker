@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: council-invoice-checker
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: APP_ENV
+        value: production
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODEL
+        value: none
+      - key: GEMINI_EXTRACTION_DEADLINE_SECONDS
+        value: "25"
+      - key: GEMINI_CIRCUIT_COOLDOWN_SECONDS
+        value: "5"
+      - key: DATABASE_PATH
+        value: /tmp/invoices.db
+      - key: DEMO_AUTH_REQUIRED
+        value: "true"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DEMO_ACCESS_USERNAME
+        sync: false
+      - key: DEMO_ACCESS_PASSWORD
+        sync: false

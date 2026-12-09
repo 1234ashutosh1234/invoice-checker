@@ -191,6 +191,35 @@ Open:
 - API documentation: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - Health check: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
 
+## Deploying to Render (Free plan)
+
+The repository includes a [render.yaml](render.yaml) Blueprint targeting the Render Free web service tier (`https://github.com/1234ashutosh1234/invoice-checker`).
+
+### Blueprint setup
+
+1. In Render, choose **New + -> Blueprint** and connect the repository.
+2. Render creates web service `council-invoice-checker` (`runtime: python`, `plan: free`) with:
+   - Build command: `pip install -r requirements.txt`
+   - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - Health check path: `/health`
+   - `PYTHON_VERSION=3.14.10`, `APP_ENV=production`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `GEMINI_FALLBACK_MODEL=none`, `GEMINI_EXTRACTION_DEADLINE_SECONDS=25`, `GEMINI_CIRCUIT_COOLDOWN_SECONDS=5`, `DATABASE_PATH=/tmp/invoices.db`, `DEMO_AUTH_REQUIRED=true`
+3. During Blueprint setup (or later in the Render Dashboard **Environment** tab), fill in the three `sync: false` secrets—never commit real secrets to Git or `render.yaml`:
+   - `GEMINI_API_KEY` — your Google AI Studio API key
+   - `DEMO_ACCESS_USERNAME` — HTTP Basic Auth username for demo access
+   - `DEMO_ACCESS_PASSWORD` — HTTP Basic Auth password for demo access
+
+### Demo authentication behavior
+
+- When `DEMO_AUTH_REQUIRED=true`, HTTP Basic Authentication (constant-time `secrets.compare_digest` verification, no passwords or `Authorization` headers logged) protects the dashboard (`/`), `/static/*`, `/docs`, `/redoc`, `/openapi.json`, and all invoice endpoints (`/extract`, `/analyze`, `/records`, `/records/reset`).
+- `GET /health` remains public so Render health checks succeed.
+- If `DEMO_AUTH_REQUIRED=true` is set without both `DEMO_ACCESS_USERNAME` and `DEMO_ACCESS_PASSWORD`, the server **fails closed** (HTTP `503`) rather than allowing unauthenticated access.
+- Locally, `DEMO_AUTH_REQUIRED` defaults to disabled (`false`).
+
+### Render Free database limitation
+
+- Because the Render Free tier does not include a persistent disk, `render.yaml` sets `DATABASE_PATH=/tmp/invoices.db` and automatically creates parent directories at startup.
+- Recorded invoice history and pending analyses stored in `/tmp/invoices.db` are **ephemeral**: they persist across requests while the instance stays warm, but reset whenever the free instance spins down, restarts, or redeploys. For persistent history, upgrade to a paid Render instance with a mounted disk and point `DATABASE_PATH` to the disk mount.
+
 ## API endpoints
 
 | Method | Endpoint | Purpose |

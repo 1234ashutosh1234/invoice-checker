@@ -1,3 +1,4 @@
+import base64
 from contextlib import asynccontextmanager
 from decimal import Decimal
 import json
@@ -5,14 +6,15 @@ import logging
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
+import secrets
 import time
 from typing import Optional
 from urllib.parse import unquote
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 
@@ -28,6 +30,7 @@ from app.duplicates import (
     init_db,
     list_records,
     reset_db,
+    resolve_db_path,
     save_pending_analysis,
 )
 from app.extractor import (
@@ -82,7 +85,9 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI):
-    init_db(Path(getattr(fastapi_app.state, "db_path", DEFAULT_DB_PATH)))
+    override = getattr(fastapi_app.state, "db_path", None)
+    db_path = Path(override) if override is not None else resolve_db_path()
+    init_db(db_path)
     try:
         yield
     finally:
@@ -94,19 +99,81 @@ app = FastAPI(
     description="Extracts invoice fields and highlights what is safe to approve vs what needs a human look.",
     lifespan=lifespan,
 )
-app.state.db_path = DEFAULT_DB_PATH
+app.state.db_path = None
 
 # Serve plain HTML/CSS/JS frontend files from /static.
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 def _get_db_path() -> Path:
-    return Path(getattr(app.state, "db_path", DEFAULT_DB_PATH))
+    override = getattr(app.state, "db_path", None)
+    if override is not None:
+        return Path(override)
+    return resolve_db_path()
 
 
 def _is_development_mode() -> bool:
     env = os.environ.get("APP_ENV", "").strip().lower()
     return env in {"dev", "development", "local"}
+
+
+def _is_demo_auth_required() -> bool:
+    raw = os.environ.get("DEMO_AUTH_REQUIRED", "").strip().lower()
+    if raw in {"", "0", "false", "no", "off"}:
+        return False
+    return True
+
+
+def _unauthorized_response() -> JSONResponse:
+    return JSONResponse(
+        status_code=401,
+        content={"detail": "Authentication required."},
+        headers={"WWW-Authenticate": 'Basic realm="Council Invoice Checker", charset="UTF-8"'},
+    )
+
+
+@app.middleware("http")
+async def demo_basic_auth_middleware(request: Request, call_next):
+    """Protect all routes except /health with optional constant-time HTTP Basic Auth."""
+    if not _is_demo_auth_required():
+        return await call_next(request)
+
+    if request.url.path == "/health" and request.method in {"GET", "HEAD"}:
+        return await call_next(request)
+
+    expected_user = os.environ.get("DEMO_ACCESS_USERNAME", "")
+    expected_pass = os.environ.get("DEMO_ACCESS_PASSWORD", "")
+    if not expected_user.strip() or not expected_pass:
+        # Fail closed if auth is enabled without server credentials configured.
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Authentication is enabled but demo credentials are not configured."},
+        )
+
+    auth_header = request.headers.get("Authorization", "")
+    scheme, _, param = auth_header.partition(" ")
+    if scheme.lower() != "basic" or not param.strip():
+        return _unauthorized_response()
+
+    try:
+        decoded = base64.b64decode(param.strip(), validate=True).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return _unauthorized_response()
+
+    provided_user, sep, provided_pass = decoded.partition(":")
+    if not sep or not provided_user or not provided_pass:
+        return _unauthorized_response()
+
+    user_ok = secrets.compare_digest(
+        provided_user.encode("utf-8"), expected_user.encode("utf-8")
+    )
+    pass_ok = secrets.compare_digest(
+        provided_pass.encode("utf-8"), expected_pass.encode("utf-8")
+    )
+    if not (user_ok and pass_ok):
+        return _unauthorized_response()
+
+    return await call_next(request)
 
 
 @app.get("/", include_in_schema=False)

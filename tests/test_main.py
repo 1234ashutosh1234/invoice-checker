@@ -1,5 +1,6 @@
 """Endpoint tests for app/main.py using FastAPI TestClient."""
 
+import base64
 from datetime import date, timedelta
 import json
 from pathlib import Path
@@ -12,7 +13,7 @@ from google.genai import types
 import httpx2
 import pytest
 
-from app.duplicates import init_db, list_records
+from app.duplicates import DEFAULT_DB_PATH, init_db, list_records, resolve_db_path
 from app.extractor import (
     GEMINI_BUSY_MESSAGE,
     GEMINI_UNAVAILABLE_MESSAGE,
@@ -723,3 +724,153 @@ def test_post_analyze_half_open_probe_closes_circuit_for_immediate_second_pdf(
             assert conn.execute("SELECT COUNT(*) FROM pending_analyses").fetchone()[0] == 2
         finally:
             conn.close()
+
+
+def _basic_auth_headers(username: str, password: str) -> dict[str, str]:
+    token = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+    return {"Authorization": f"Basic {token}"}
+
+
+def test_database_path_env_configuration_and_directory_creation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DATABASE_PATH", raising=False)
+    assert resolve_db_path() == DEFAULT_DB_PATH
+
+    nested_db = tmp_path / "render_tmp" / "nested" / "invoices.db"
+    assert not nested_db.parent.exists()
+    monkeypatch.setenv("DATABASE_PATH", str(nested_db))
+    assert resolve_db_path() == nested_db
+
+    # Ensure app uses DATABASE_PATH when app.state.db_path is unset (default) and creates parent dirs.
+    monkeypatch.setattr(app.state, "db_path", None, raising=False)
+    monkeypatch.delenv("DEMO_AUTH_REQUIRED", raising=False)
+
+    with TestClient(app) as local_client:
+        assert nested_db.exists()
+        assert nested_db.parent.is_dir()
+        resp = local_client.get("/records")
+        assert resp.status_code == 200
+        assert resp.json() == []
+
+
+def test_demo_auth_disabled_by_default_allows_local_access(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_path = tmp_path / "local_default.db"
+    monkeypatch.setattr(app.state, "db_path", db_path, raising=False)
+    monkeypatch.delenv("DEMO_AUTH_REQUIRED", raising=False)
+
+    with TestClient(app) as local_client:
+        assert local_client.get("/").status_code == 200
+        assert local_client.get("/health").status_code == 200
+        assert local_client.get("/records").status_code == 200
+
+
+def test_demo_auth_protects_all_routes_except_health(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    db_path = tmp_path / "protected.db"
+    monkeypatch.setattr(app.state, "db_path", db_path, raising=False)
+    monkeypatch.setenv("DEMO_AUTH_REQUIRED", "true")
+    monkeypatch.setenv("DEMO_ACCESS_USERNAME", "council-reviewer")
+    monkeypatch.setenv("DEMO_ACCESS_PASSWORD", "s3cret-pass-phrase")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-placeholder")
+
+    payload_json = _complete_valid_payload_json()
+    monkeypatch.setattr(
+        "app.main.extract_invoice",
+        lambda _bytes, _mime: Invoice.model_validate(json.loads(payload_json)),
+    )
+
+    with caplog.at_level("DEBUG"):
+        with TestClient(app) as local_client:
+            # /health stays public without credentials.
+            health = local_client.get("/health")
+            assert health.status_code == 200
+            assert health.json() == {"status": "ok"}
+
+            # Protected routes reject unauthenticated requests with 401 + Basic challenge.
+            for method, path in (
+                ("GET", "/"),
+                ("GET", "/static/app.js"),
+                ("GET", "/docs"),
+                ("GET", "/openapi.json"),
+                ("GET", "/records"),
+                ("POST", "/extract"),
+                ("POST", "/analyze"),
+                ("POST", "/records"),
+                ("POST", "/records/reset"),
+            ):
+                resp = local_client.request(method, path)
+                assert resp.status_code == 401, f"{method} {path} returned {resp.status_code}"
+                assert "Basic" in resp.headers.get("WWW-Authenticate", "")
+
+            # Wrong credentials and malformed Basic headers also return 401.
+            assert local_client.get("/", headers=_basic_auth_headers("wrong", "s3cret-pass-phrase")).status_code == 401
+            assert local_client.get("/", headers=_basic_auth_headers("council-reviewer", "wrong")).status_code == 401
+            assert local_client.get("/", headers={"Authorization": "Basic !!!bad-base64!!!"}).status_code == 401
+            assert local_client.get("/", headers={"Authorization": "Bearer abc"}).status_code == 401
+
+            # Valid credentials access dashboard, static JS, docs, and complete analyze -> record safely.
+            valid_headers = _basic_auth_headers("council-reviewer", "s3cret-pass-phrase")
+            assert local_client.get("/", headers=valid_headers).status_code == 200
+            assert local_client.get("/static/app.js", headers=valid_headers).status_code == 200
+            assert local_client.get("/docs", headers=valid_headers).status_code == 200
+            assert local_client.get("/openapi.json", headers=valid_headers).status_code == 200
+            assert local_client.get("/records", headers=valid_headers).status_code == 200
+
+            analyze_resp = local_client.post(
+                "/analyze",
+                headers=valid_headers,
+                files={"file": ("clean.pdf", VALID_PDF_BYTES, "application/pdf")},
+            )
+            assert analyze_resp.status_code == 200
+            analyzed = analyze_resp.json()
+            assert analyzed["analysis_id"]
+
+            rec_resp = local_client.post(
+                "/records",
+                headers=valid_headers,
+                files={"file": ("clean.pdf", VALID_PDF_BYTES, "application/pdf")},
+                data={
+                    "analysis_id": analyzed["analysis_id"],
+                    "invoice_json": json.dumps(analyzed["invoice"]),
+                },
+            )
+            assert rec_resp.status_code == 201
+            assert len(list_records(db_path)) == 1
+
+            # Passwords and Authorization tokens must never be logged.
+            full_logs = "\n".join(rec.getMessage() for rec in caplog.records)
+            assert "s3cret-pass-phrase" not in full_logs
+            assert "Basic " not in full_logs
+
+
+def test_demo_auth_fails_closed_when_server_credentials_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_path = tmp_path / "fail_closed.db"
+    monkeypatch.setattr(app.state, "db_path", db_path, raising=False)
+    monkeypatch.setenv("DEMO_AUTH_REQUIRED", "true")
+    monkeypatch.delenv("DEMO_ACCESS_USERNAME", raising=False)
+    monkeypatch.delenv("DEMO_ACCESS_PASSWORD", raising=False)
+
+    with TestClient(app) as local_client:
+        # /health still responds for Render liveness checks.
+        assert local_client.get("/health").status_code == 200
+
+        # Missing both username and password -> fail closed (503).
+        assert local_client.get("/").status_code == 503
+        assert local_client.get("/records").status_code == 503
+        assert local_client.get("/records", headers=_basic_auth_headers("any", "any")).status_code == 503
+
+        # Missing password only -> still fails closed (503).
+        monkeypatch.setenv("DEMO_ACCESS_USERNAME", "only-user")
+        assert local_client.get("/", headers=_basic_auth_headers("only-user", "")).status_code == 503
+        assert local_client.get("/").status_code == 503
+
+        # Missing username only -> still fails closed (503).
+        monkeypatch.delenv("DEMO_ACCESS_USERNAME", raising=False)
+        monkeypatch.setenv("DEMO_ACCESS_PASSWORD", "only-pass")
+        assert local_client.get("/", headers=_basic_auth_headers("", "only-pass")).status_code == 503

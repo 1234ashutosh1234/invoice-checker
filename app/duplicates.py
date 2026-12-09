@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from difflib import SequenceMatcher
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -199,8 +200,18 @@ def _parse_decimal(raw: Optional[str]) -> Optional[Decimal]:
         return None
 
 
+def resolve_db_path(db_path: Optional[Union[str, Path]] = None) -> Path:
+    """Resolve the SQLite file path from an explicit override, DATABASE_PATH, or local default."""
+    if db_path is not None:
+        return Path(db_path)
+    env_db_path = os.environ.get("DATABASE_PATH", "").strip()
+    if env_db_path:
+        return Path(env_db_path)
+    return DEFAULT_DB_PATH
+
+
 def _connect(db_path: Optional[Union[str, Path]] = None) -> sqlite3.Connection:
-    path = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
+    path = resolve_db_path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
     conn.row_factory = sqlite3.Row
