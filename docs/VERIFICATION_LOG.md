@@ -1,6 +1,26 @@
 # Verification Log
 
-## Latest Live Gemini Verification Run (Post-Fix)
+## Latest Live Verification Summary
+
+- **Historical Full 9-File Run (`scripts/run_verification.py`, `gemini-2.5-flash`)**: `8/9` invoices extracted (`196` exact field matches, `0` mismatches); `foreign_currency_07.pdf` **failed** in that run due to three consecutive `503 UNAVAILABLE` responses, and then passed in a separate targeted `--file foreign_currency_07.pdf` retry (`17/17` matches, `NEEDS_REVIEW`).
+- **Current Runtime Model (`gemini-3.5-flash-lite`, `GEMINI_FALLBACK_MODEL=none`)**: Verified via targeted CLI and real-browser spot checks recorded below (not a re-run of `scripts/run_verification.py` across all 9 files in one batch).
+
+---
+
+## Live Spot Checks on Current Model (`gemini-3.5-flash-lite`)
+
+- **Model / Config**: `GEMINI_MODEL=gemini-3.5-flash-lite`, `GEMINI_FALLBACK_MODEL=none`, `google-genai==3.8.0`
+- **Database**: Isolated temporary SQLite DB (`invoices.db` untouched)
+- **Observed CLI & Browser Results**:
+  - **1-page PDF & vision spot checks (CLI `extract_invoice`)**: `clean_01.pdf` (`200 OK`, `5.52s`), `bad_total_04.pdf` (`200 OK`, `7.31s`), `missing_number_05.pdf` (`200 OK`, `6.61s`), `credit_note_06.pdf` (`200 OK`, `2.24s`), `foreign_currency_07.pdf` (`200 OK`, `5.09s`), `prompt_injection_09.pdf` (`200 OK`, `3.39s`), `duplicate_03.pdf` (`200 OK`, `8.47s`), and `scan_08.png` (`200 OK`, `6.21s`).
+  - **`many_lines_02.pdf` (CLI `extract_invoice`)**: One isolated CLI attempt failed with `503 UNAVAILABLE` across both bounded SDK attempts (`10.87s`, opening the `5.0s` circuit); a subsequent isolated CLI call hit one `503` and succeeded on retry (`200 OK` in `10.73s`, `16` line items extracted).
+  - **Real Browser Flow (`http://127.0.0.1:8765/`)**:
+    - `clean_01.pdf` (`POST /analyze`): `200 OK` (`25.29s` total after one SDK `503` → `200 OK` retry), `SAFE_TO_REVIEW_QUICKLY`, `3` line items.
+    - `many_lines_02.pdf` (`POST /analyze`): First attempt returned `502 Bad Gateway` with `Retry-After: 5` (`503` × 2, `22.80s` Gemini time); clicking **Try again** after cooldown sent a fresh `POST /analyze` returning `200 OK` (`9.24s`), `SAFE_TO_REVIEW_QUICKLY`, `16` line items.
+
+---
+
+## Historical Part 7 Full Verification Run (`gemini-2.5-flash`)
 
 - **Date**: 2026-12-09 (reference date `2026-12-09`)
 - **Model**: `gemini-2.5-flash` via `google-genai==3.8.0` (`app/extractor.py`)
@@ -57,11 +77,8 @@ In the initial Part 7 verification run (`9/9` extracted, `197` field matches, **
 
 ## Offline / Mocked Automated Test Suite (`pytest`)
 
-- **Command**: `.\.venv\Scripts\python.exe -m pytest -v`
-- **Result**: **70 passed** (all offline/mocked; zero live Gemini API calls):
-  - `tests/test_duplicates.py`: 16 passed
-  - `tests/test_extractor.py`: 6 passed
-  - `tests/test_main.py`: 8 passed
-  - `tests/test_models.py`: 10 passed
-  - `tests/test_upload_validation.py`: 6 passed
-  - `tests/test_validator.py`: 24 passed
+- **Latest Verified Run (Deployment Preparation)**:
+  - **Command**: `.\.venv\Scripts\python.exe -m pytest -v`
+  - **Result**: **`125 passed in 50.02s`** (100% offline/mocked HTTP transports and isolated temporary SQLite databases; zero live Gemini API calls). Covers duplicate normalization/matching, Pydantic/`Decimal` schema validation, all deterministic validator checks, file upload validation, security invariants (`analysis_id` single-use/TTL/concurrency, redaction, float rejection), transient retry/deadline/`CLOSED → OPEN → HALF_OPEN` circuit-breaker state machine, `DATABASE_PATH` resolution, and optional HTTP Basic Auth (`401`/`503` fail-closed).
+- **Historical Part 7 Baseline (`pytest` before Parts 8–10)**:
+  - **Result**: `70 passed` (`test_duplicates.py`: 16, `test_extractor.py`: 6, `test_main.py`: 8, `test_models.py`: 10, `test_upload_validation.py`: 6, `test_validator.py`: 24).
