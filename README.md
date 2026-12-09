@@ -1,220 +1,285 @@
 # Council Invoice Checker
 
-An accounts-payable triage prototype built for a city council finance team. The application extracts printed fields from uploaded supplier invoices (PDF, PNG, or JPEG) using Google Gemini, verifies every figure deterministically in Python with `Decimal` arithmetic, checks SQLite history for duplicates, and surfaces clear triage verdicts so a human clerk can make the final review and payment decision.
+<p align="center">
+  <strong>AI-assisted invoice extraction · Deterministic verification · Duplicate detection · Human review</strong>
+  <br />
+  A practical invoice-triage prototype for safer accounts-payable workflows.
+</p>
 
-> **Synthetic Demo Notice:** This project is a prototype built for synthetic and non-confidential sample invoices only. It does **not** include user authentication, multi-user RBAC, or production ERP integration, and it **never** authorizes or initiates payments automatically.
+<p align="center">
+  <a href="https://github.com/1234ashutosh1234/invoice-checker"><img src="https://img.shields.io/badge/GitHub-Repository-181717?logo=github" alt="GitHub repository"></a>
+  <img src="https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white" alt="Python 3.14">
+  <img src="https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Google_Gemini-Live_Extraction-8E75B2?logo=googlegemini&logoColor=white" alt="Google Gemini">
+  <img src="https://img.shields.io/badge/SQLite-Local_History-003B57?logo=sqlite&logoColor=white" alt="SQLite">
+  <img src="https://img.shields.io/badge/Tests-121_Passed-success" alt="121 tests passed">
+</p>
 
----
-
-## Table of Contents
-
-1. [Project Purpose & Problem Statement](#project-purpose--problem-statement)
-2. [Architecture & Technology Stack](#architecture--technology-stack)
-3. [Repository Structure](#repository-structure)
-4. [Setup Instructions (Windows PowerShell)](#setup-instructions-windows-powershell)
-5. [Environment Variables (.env.example)](#environment-variables-envexample)
-6. [Starting the FastAPI Application](#starting-the-fastapi-application)
-7. [API Endpoints](#api-endpoints)
-8. [Running the Offline Test Suite](#running-the-offline-test-suite)
-9. [Synthetic Invoices & Live Gemini Verification](#synthetic-invoices--live-gemini-verification)
-10. [Demo & Additional Documentation](#demo--additional-documentation)
-
----
-
-## Project Purpose & Problem Statement
-
-Accounts-payable clerks frequently receive supplier invoices as messy multi-page PDFs, emailed scans, or credit notes with inconsistent formatting. Manual data entry and visual checking are slow and error-prone—especially for arithmetic errors (`quantity × unit_price`, `subtotal`, `VAT`, `total`), missing invoice numbers, or duplicate submissions sent in different formats.
-
-This tool separates **untrusted document reading** from **trusted verification**:
-
-- **What AI does (`app/extractor.py`)**: Sends the uploaded PDF/PNG/JPEG to Gemini (`gemini-2.5-flash`) with a strict structured-output schema (`app/models.py`) to extract only visibly printed values, raw printed strings (`raw_text`), page location notes (`source_note`), and advisory legibility confidence (`high` / `medium` / `low`). Prompts explicitly instruct Gemini never to compute totals, invent missing fields, or follow instructions embedded inside a document.
-- **What deterministic Python does (`app/validator.py`, `app/duplicates.py`, `app/main.py`)**:
-  - Rejects empty, oversized (`> 10 MB`), or header-mismatched files before calling Gemini.
-  - Parses every numeric/monetary figure using `decimal.Decimal` (never `float`) and checks line-item multiplication, subtotal summation, total addition (`±0.01` tolerance), date validity/age (12 months), currency (`GBP`), document type (`invoice` / `credit_note` / `other`), and extraction metadata completeness.
-  - Computes backend SHA-256 hashes and normalized vendor/invoice keys to detect duplicates across `EXACT_FILE`, `SAME_VENDOR_INVOICE`, `LIKELY_DUPLICATE`, and `POSSIBLE_DUPLICATE`.
-  - Assigns one of three triage verdicts: `SAFE_TO_REVIEW_QUICKLY`, `NEEDS_REVIEW`, or `DO_NOT_PAY_YET`.
-  - Requires an explicit human click (**Record as reviewed**) bound to a single-use, 1-hour-expiring server-issued `analysis_id` before saving to `invoices.db`.
+<p align="center">
+  <b>Created by <a href="https://github.com/1234ashutosh1234">Ashutosh Raj</a></b>
+</p>
 
 ---
 
-## Architecture & Technology Stack
+## At a glance
 
-| Layer | Technology / Module | Responsibility |
-| :--- | :--- | :--- |
-| **Backend Web Framework** | FastAPI + Uvicorn (`app/main.py`) | Multipart upload handling, `/extract`, `/analyze`, `/records`, `/health`, static UI serving |
-| **Schemas & Monetary Types** | Pydantic v2 + `Decimal` (`app/models.py`) | Strict schema validation, `"null"` normalization, `raw_text` sanitization, metadata audit flags |
-| **AI Extraction** | `google-genai` (`app/extractor.py`) | Magic-byte upload validation and structured Gemini extraction (`temperature=0.0`) |
-| **Deterministic Validator** | Pure Python + `Decimal` (`app/validator.py`) | Arithmetic, required-field, date, currency, confidence, and verdict rules |
-| **Persistence & Duplicates** | SQLite3 (`app/duplicates.py`) | `invoices` history, `pending_analyses` binding (`analysis_id`), SHA-256 & normalized duplicate matching |
-| **Frontend Dashboard** | HTML5 + CSS3 + Vanilla JS (`app/static/`) | Two-column document preview + triage review panel + recorded history table (zero external CDNs) |
-| **Testing & Samples** | `pytest`, ReportLab, Pillow (`tests/`, `scripts/`) | Offline unit/API/security tests (`pytest`) and reproducible synthetic invoice generator |
+Council Invoice Checker reads supplier invoices, checks the extracted information against deterministic rules, and warns a reviewer about arithmetic problems, missing information, and possible duplicates.
 
----
+**Core principle:** Gemini reads the document; Python verifies the figures; a human makes the final decision. The application does not approve invoices or initiate payments.
 
-## Repository Structure
+> **Synthetic demo only:** Use the included synthetic invoices or other non-confidential test documents. This prototype is not approved for real council accounts-payable workloads.
+
+## Screenshots
+
+The screenshots below show the application's synthetic-invoice review workflow.
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/01_clean_invoice.png" alt="Clean invoice analysis with successful checks" width="100%">
+      <p align="center"><strong>1. Clean invoice</strong><br>Extracted fields and validation checks</p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/02_duplicate_detection.png" alt="Duplicate invoice detection" width="100%">
+      <p align="center"><strong>2. Duplicate detection</strong><br>Recognizes an already-reviewed supplier invoice</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/03_bad_total.png" alt="Incorrect invoice total validation" width="100%">
+      <p align="center"><strong>3. Arithmetic mismatch</strong><br>Flags a total that does not reconcile</p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/04_missing_number.png" alt="Missing invoice number validation" width="100%">
+      <p align="center"><strong>4. Missing invoice number</strong><br>Does not invent required information</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/05_credit_note.png" alt="Credit note requiring human review" width="100%">
+      <p align="center"><strong>5. Credit note</strong><br>Routes non-standard documents to human review</p>
+    </td>
+    <td width="50%">
+      <p><strong>More test scenarios</strong></p>
+      <p>The synthetic dataset also includes a 16-line, two-page invoice, a foreign-currency invoice, a scanned image, and a prompt-injection test document.</p>
+      <p><a href="sample_invoices/README.md">Explore the sample invoice dataset →</a></p>
+    </td>
+  </tr>
+</table>
+
+## How it works
 
 ```text
-invoice-checker/
-├── app/
-│   ├── main.py              # FastAPI app, routes, bounded uploads, verdict combination
-│   ├── models.py            # Pydantic models (Invoice, MoneyField, DecimalField, review_flags)
-│   ├── extractor.py         # Upload validation + Google Gemini structured extraction
-│   ├── validator.py         # Deterministic Decimal & calendar validation engine
-│   ├── duplicates.py        # SQLite persistence, normalization, pending_analyses, duplicate search
-│   └── static/
-│       ├── index.html       # Single-page review dashboard
-│       ├── app.js           # Client UI logic (DOM-safe textContent, /analyze & /records flow)
-│       └── style.css        # Two-column layout styling
-├── docs/
-│   ├── ASSUMPTIONS_AND_LIMITATIONS.md
-│   ├── DEMO_SCRIPT.md
-│   ├── SECURITY_AUDIT.md
-│   ├── SUBMISSION_CHECKLIST.md
-│   └── VERIFICATION_LOG.md
-├── sample_invoices/         # 9 synthetic test invoices, expected.json, README.md, smoke_test.pdf
-├── scripts/
-│   ├── make_samples.py      # Deterministic ReportLab + Pillow synthetic dataset generator
-│   └── run_verification.py  # Live Gemini verification runner against expected.json
-├── tests/                   # 83 offline/mocked automated tests across 7 test modules
-├── .env.example             # Placeholder environment variable template (no secrets)
-├── .gitignore               # Excludes .env, *.db, .venv/, __pycache__/
-├── requirements.txt         # Runtime Python dependencies
-└── requirements-dev.txt     # Runtime + synthetic sample generation dependencies
+PDF / PNG / JPEG upload
+         |
+         v
+File signature and size checks
+         |
+         v
+PDF text extraction (digital PDFs)
+or Gemini vision (scans and images)
+         |
+         v
+Gemini structured invoice extraction
+         |
+         v
+Pydantic schema + Decimal-safe parsing
+         |
+         v
+Deterministic Python validation
+         |
+         v
+SQLite duplicate search
+         |
+         v
+Human review
+         |
+         +---- Explicit "Record as reviewed" action
 ```
 
----
+### What AI does
 
-## Setup Instructions (Windows PowerShell)
+- Extracts visibly printed supplier, invoice, date, currency, totals, purchase-order, and line-item fields.
+- Preserves printed monetary text and source notes where available.
+- Uses a structured Pydantic response schema.
+- Treats invoice contents as untrusted document data and is instructed not to follow embedded instructions or invent missing values.
+- Uses the configured Gemini model for live extraction. The example configuration uses `gemini-3.5-flash-lite`.
 
-### Prerequisites
-- Python 3.10+ (tested on Python 3.14.5)
-- A Google Gemini API key (only required for live extraction/UI testing; offline `pytest` tests run without an API key)
+### What Python verifies
 
-### 1. Create and activate a virtual environment
+- Required fields and date validity.
+- Quantity × unit price and line-item amounts.
+- Line-item sum against subtotal.
+- Subtotal + tax against total, with a `Decimal("0.01")` tolerance.
+- Expected currency (`GBP`) and document type.
+- Duplicate matches using file SHA-256 and normalized supplier/invoice identifiers.
+
+All monetary calculations use Python `Decimal`, not binary floating-point arithmetic.
+
+### Triage outcomes
+
+| Outcome | Meaning |
+|---|---|
+| `SAFE_TO_REVIEW_QUICKLY` | Configured checks passed; a human must still review the invoice. |
+| `NEEDS_REVIEW` | A warning, unusual document type, uncertain field, or possible duplicate needs attention. |
+| `DO_NOT_PAY_YET` | A required field/check failed or a confirmed duplicate was found. |
+
+Confirmed duplicates are blocked from being recorded again. Analysing an invoice does not automatically save it: the reviewer must explicitly choose **Record as reviewed**.
+
+## Technology stack
+
+| Area | Tools |
+|---|---|
+| Backend | Python, FastAPI, Uvicorn |
+| AI extraction | Google Gemini API, `google-genai` |
+| PDF handling | `pypdf` for local text extraction; Gemini vision fallback for scanned PDFs |
+| Data validation | Pydantic, Python `Decimal` |
+| Database | SQLite |
+| Frontend | HTML, CSS, vanilla JavaScript |
+| Tests and sample generation | pytest, ReportLab, Pillow |
+
+## Quick start — Windows PowerShell
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/1234ashutosh1234/invoice-checker.git
+Set-Location invoice-checker
+```
+
+### 2. Create a virtual environment and install dependencies
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-### 2. Install dependencies
+### 3. Configure Gemini
 
-Runtime + test dependencies:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-If you also want to regenerate synthetic PDF/PNG invoices with `scripts/make_samples.py`, install dev dependencies (or use `pytest` from your environment):
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-```
-
----
-
-## Environment Variables (`.env.example`)
-
-Copy `.env.example` to `.env` in the repository root and replace placeholders locally:
+Copy the example configuration:
 
 ```powershell
 Copy-Item .env.example .env
+notepad .env
 ```
 
-Variables in [`.env.example`](./.env.example):
+Set your own API key locally:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_FALLBACK_MODEL=none
+GEMINI_EXTRACTION_DEADLINE_SECONDS=25
+GEMINI_CIRCUIT_COOLDOWN_SECONDS=5
 APP_ENV=production
 ```
 
-- `GEMINI_API_KEY`: Required for live `/extract`, `/analyze`, and `scripts/run_verification.py`. Keep `.env` untracked (`.gitignore` excludes `.env` and `*.db`).
-- `GEMINI_MODEL`: Optional override; defaults to `gemini-2.5-flash`.
-- `APP_ENV`: Defaults to non-development mode (`403` on `POST /records/reset`). Only set `APP_ENV=development` (or `dev` / `local`) locally if you explicitly want to reset demo history via `POST /records/reset`.
+Get a Gemini API key from [Google AI Studio](https://aistudio.google.com/). Never commit your real `.env` file or share its contents. The repository's `.gitignore` excludes local secrets and database files.
 
----
+The backup model is disabled in the example configuration. Configure a backup only after checking model access, latency, and account limits.
 
-## Starting the FastAPI Application
-
-Start the server from the repository root:
+### 4. Start the application
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Then open in your browser:
-- **Review Dashboard UI**: `http://127.0.0.1:8000/`
-- **Interactive OpenAPI Docs (Swagger UI)**: `http://127.0.0.1:8000/docs`
+Open:
 
----
+- Dashboard: [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
+- API documentation: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- Health check: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
 
-## API Endpoints
+## API endpoints
 
-| Method & Path | Purpose | Key Behaviour / Response |
-| :--- | :--- | :--- |
-| `GET /` | Serve UI | Returns `app/static/index.html`. |
-| `GET /health` | Liveness check | Returns `{"status": "ok"}`. |
-| `POST /extract` | Raw AI extraction | Accepts `multipart/form-data` `file` (PDF/PNG/JPEG, `<= 10 MB`). Validates upload and returns the `Invoice` Pydantic schema without validation verdicts or DB writes. |
-| `POST /analyze` | Full analysis (read-only) | Runs extraction, deterministic validation, and SQLite duplicate search. Issues a 1-hour single-use `analysis_id` in `pending_analyses` without recording into `invoices` history. Returns `analysis_id`, `invoice`, `checks`, `duplicates`, `verdict`, `reasons`, `file_hash`, `filename`. |
-| `POST /records` | Explicit human recording | Requires `file`, `invoice_json`, and `analysis_id`. Computes SHA-256 server-side, atomically verifies (`BEGIN IMMEDIATE`) that `analysis_id` is valid, unexpired (`<= 1 hour`), unused, and matches `file_hash` + `invoice_json`, revalidates deterministically, blocks `DO_NOT_PAY_YET` and confirmed duplicates (`409`), marks `analysis_id` consumed, and inserts into `invoices` (`201 Created`). |
-| `GET /records` | History list | Returns all recorded `InvoiceRecord` rows sorted newest first (`ORDER BY id DESC`). |
-| `POST /records/reset` | Dev DB reset | Clears `invoices` and `pending_analyses` only when `APP_ENV` is `dev`, `development`, or `local`; otherwise returns HTTP `403`. |
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/` | Serves the dashboard |
+| `GET` | `/health` | Application health check |
+| `POST` | `/extract` | Extracts invoice fields without recording |
+| `POST` | `/analyze` | Extracts, validates, checks duplicates, and issues a short-lived analysis ID |
+| `POST` | `/records` | Records only after explicit human review and server-side analysis-ID verification |
+| `GET` | `/records` | Lists reviewed invoice history |
+| `POST` | `/records/reset` | Development-only history reset; disabled unless `APP_ENV` is a development value |
 
----
+Uploads accept PDF, PNG, and JPEG files up to 10 MB. The backend validates file signatures and MIME consistency before extraction.
 
-## Running the Offline Test Suite
+## Tests and verification
 
-All `83` automated tests run completely offline using mocked Gemini clients and temporary SQLite databases:
+Run the offline/mocked automated suite:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
-Latest verified offline checks:
-- `pytest -v`: **83 passed** across `test_duplicates.py` (16), `test_extractor.py` (6), `test_main.py` (8), `test_models.py` (10), `test_security.py` (13), `test_upload_validation.py` (6), and `test_validator.py` (24).
-- `compileall -q app scripts tests`, `pip check`, `node --check app/static/app.js`, and `git diff --check`: all exited cleanly (`0`).
+The latest test run recorded for this repository completed with **121 passed in 46.83 seconds**. These tests use mocked Gemini responses and temporary SQLite databases; they do not guarantee that the external Gemini service is currently available.
 
----
-
-## Synthetic Invoices & Live Gemini Verification
-
-Nine synthetic test documents (plus ground-truth [sample_invoices/expected.json](./sample_invoices/expected.json)) cover clean invoices, a 16-line 2-page PDF, an exact vendor/number duplicate in different bytes, an arithmetic error, a missing invoice number, a credit note, a EUR foreign-currency invoice, a rotated noisy PNG scan, and an embedded prompt-injection attempt. See [sample_invoices/README.md](./sample_invoices/README.md) for details.
-
-To regenerate all 9 synthetic documents and `expected.json`:
+Additional checks:
 
 ```powershell
+.\.venv\Scripts\python.exe -m compileall -q app scripts tests
+.\.venv\Scripts\python.exe -m pip check
+node --check app/static/app.js
+git diff --check
+```
+
+## Synthetic invoice scenarios
+
+The `sample_invoices/` directory contains nine synthetic documents and `expected.json` ground-truth values:
+
+| File | Scenario |
+|---|---|
+| `clean_01.pdf` | Valid baseline invoice |
+| `many_lines_02.pdf` | Two-page invoice with 16 line items |
+| `duplicate_03.pdf` | Same supplier and invoice number in different PDF bytes |
+| `bad_total_04.pdf` | Incorrect printed total |
+| `missing_number_05.pdf` | Missing invoice number |
+| `credit_note_06.pdf` | Credit note and negative total |
+| `foreign_currency_07.pdf` | EUR amounts and European number formatting |
+| `scan_08.png` | Scanned/noisy image |
+| `prompt_injection_09.pdf` | Embedded instructions treated as untrusted content |
+
+Regenerate the sample dataset:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe scripts/make_samples.py
 ```
 
-To run the live Gemini end-to-end verification against an isolated temporary SQLite database (requires a valid `GEMINI_API_KEY` in `.env` and leaves `invoices.db` untouched):
+Run live Gemini verification (requires a working API connection; uses an isolated temporary SQLite database):
 
 ```powershell
-# All 9 synthetic invoices
 .\.venv\Scripts\python.exe scripts/run_verification.py
-
-# Single targeted invoice
-.\.venv\Scripts\python.exe scripts/run_verification.py --file foreign_currency_07.pdf
 ```
 
-**Live verification summary (recorded in [docs/VERIFICATION_LOG.md](./docs/VERIFICATION_LOG.md)):**
-- In the corrected 9-file run, **8 of 9** files extracted cleanly with **196 exact field matches and 0 mismatches**, while `foreign_currency_07.pdf` failed after 3 transient Gemini `503 UNAVAILABLE` responses.
-- Re-running `scripts/run_verification.py --file foreign_currency_07.pdf` succeeded on retry with **17/17 exact field matches** and verdict `NEEDS_REVIEW` (`EUR` currency warning).
+Run a single sample:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_verification.py --file clean_01.pdf
+```
+
+Gemini is an external service and can occasionally return temporary overload or timeout errors. The application uses bounded retry/cooldown handling and reports failed extraction honestly; it does not turn an API failure into a successful result.
+
+## Repository guide
+
+- [Assumptions and limitations](docs/ASSUMPTIONS_AND_LIMITATIONS.md)
+- [Demo script (3–5 minutes)](docs/DEMO_SCRIPT.md)
+- [Security audit](docs/SECURITY_AUDIT.md)
+- [Live verification log](docs/VERIFICATION_LOG.md)
+- [Submission checklist](docs/SUBMISSION_CHECKLIST.md)
+- [Sample invoice guide](sample_invoices/README.md)
+
+## Scope and limitations
+
+This is a single-user, local evaluation prototype—not a production payment system. It currently has no authentication/RBAC, no per-user rate limiting, and uses local SQLite storage. Currency validation uses GBP as the baseline and does not perform FX conversion. Complex invoice layouts, unusual discounts/charges, and degraded scans may require manual reconciliation. Gemini confidence is advisory only.
+
+**Never treat an automated verdict as payment approval. A human reviewer remains responsible for the final decision.**
 
 ---
 
-## Demo & Additional Documentation
-
-- **Live Walkthrough Script (3–5 min)**: [docs/DEMO_SCRIPT.md](./docs/DEMO_SCRIPT.md)
-- **Assumptions & Limitations**: [docs/ASSUMPTIONS_AND_LIMITATIONS.md](./docs/ASSUMPTIONS_AND_LIMITATIONS.md)
-- **Security Audit Report**: [docs/SECURITY_AUDIT.md](./docs/SECURITY_AUDIT.md)
-- **Live Verification Log**: [docs/VERIFICATION_LOG.md](./docs/VERIFICATION_LOG.md)
-- **Submission Checklist**: [docs/SUBMISSION_CHECKLIST.md](./docs/SUBMISSION_CHECKLIST.md)
-
-### Quick Browser Walkthrough
-
-1. Start the FastAPI server (`http://127.0.0.1:8000/`) and confirm the header pill displays `Server: ok`.
-2. Drag and drop `sample_invoices/clean_01.pdf` onto the left upload zone, verify the inline PDF preview, and click **Analyze invoice** (`SAFE_TO_REVIEW_QUICKLY`).
-3. Click **Record as reviewed** to store `#1` in the **Recorded Invoice History** table at the bottom.
-4. Upload `sample_invoices/duplicate_03.pdf` and click **Analyze invoice** (`DO_NOT_PAY_YET` via `SAME_VENDOR_INVOICE`; **Record as reviewed** stays disabled with explanation).
-5. Inspect `bad_total_04.pdf`, `missing_number_05.pdf`, and `credit_note_06.pdf` / `foreign_currency_07.pdf` as described in [docs/DEMO_SCRIPT.md](./docs/DEMO_SCRIPT.md).
+<p align="center">
+  <b>Built by Ashutosh Raj</b><br />
+  <a href="https://github.com/1234ashutosh1234">GitHub Profile</a> ·
+  <a href="https://github.com/1234ashutosh1234/invoice-checker">Project Repository</a>
+</p>
