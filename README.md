@@ -290,8 +290,24 @@ The project deploys from [render.yaml](render.yaml) on Render's Free tier (`coun
 
 * **Live web application:** [https://council-invoice-checker.onrender.com](https://council-invoice-checker.onrender.com) *(Render Free tier: allow \~30–60s if waking from idle sleep; uses temporary `/tmp/invoices.db` storage and public unauthenticated demo access with `DEMO\_AUTH\_REQUIRED=false`—upload synthetic test files only).*
 
-- **3–5 minute video walkthrough:** [Watch the Council Invoice Checker Demo](https://drive.google.com/file/d/1adNmSewkEq8AebeaOWWoAsK4fSKb1NB7/view) (follow [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)).
 
+### Recorded 3–5 minute walkthrough
+
+**Click the image below to watch the complete project demonstration.**
+
+<p align="center">
+  <a href="https://drive.google.com/file/d/1adNmSewkEq8AebeaOWWoAsK4fSKb1NB7/view">
+    <img src="docs/screenshots/01_clean_invoice.png"
+         alt="Click to watch Council Invoice Checker demo"
+         width="760">
+  </a>
+  <br>
+  <a href="https://drive.google.com/file/d/1adNmSewkEq8AebeaOWWoAsK4fSKb1NB7/view">
+    <strong>▶ WATCH THE FULL COUNCIL INVOICE CHECKER DEMO</strong>
+  </a>
+</p>
+
+Follow the [3–5 minute demo script](docs/DEMO_SCRIPT.md).
 ---
 
 ## Final Assignment Compliance Checklist
