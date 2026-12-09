@@ -73,27 +73,27 @@ Every operational assumption is recorded in [docs/QUESTIONS\_AND\_ASSUMPTIONS.md
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/01\_clean\_invoice.png" alt="Clean invoice analysis with successful checks" width="100%">
+      <img src="docs/screenshots/01_clean_invoice.png" alt="Clean invoice analysis with successful checks" width="100%">
       <p align="center"><strong>1. Clean invoice</strong><br>Extracted fields and validation checks</p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/02\_duplicate\_detection.png" alt="Duplicate invoice detection" width="100%">
+      <img src="docs/screenshots/02_duplicate_detection.png" alt="Duplicate invoice detection" width="100%">
       <p align="center"><strong>2. Duplicate detection</strong><br>Recognizes an already-reviewed supplier invoice</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/03\_bad\_total.png" alt="Incorrect invoice total validation" width="100%">
+      <img src="docs/screenshots/03_bad_total.png" alt="Incorrect invoice total validation" width="100%">
       <p align="center"><strong>3. Arithmetic mismatch</strong><br>Flags a total that does not reconcile</p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/04\_missing\_number.png" alt="Missing invoice number validation" width="100%">
+      <img src="docs/screenshots/04_missing_number.png" alt="Missing invoice number validation" width="100%">
       <p align="center"><strong>4. Missing invoice number</strong><br>Does not invent required information</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/05\_credit\_note.png" alt="Credit note requiring human review" width="100%">
+      <img src="docs/screenshots/05_credit_note.png" alt="Credit note requiring human review" width="100%">
       <p align="center"><strong>5. Credit note</strong><br>Routes non-standard documents to human review</p>
     </td>
     <td width="50%">
@@ -290,7 +290,9 @@ The project deploys from [render.yaml](render.yaml) on Render's Free tier (`coun
 
 * **Live web application:** [https://council-invoice-checker.onrender.com](https://council-invoice-checker.onrender.com) *(Render Free tier: allow \~30–60s if waking from idle sleep; uses temporary `/tmp/invoices.db` storage and public unauthenticated demo access with `DEMO\_AUTH\_REQUIRED=false`—upload synthetic test files only).*
 
-**- \*\*3–5 minute video walkthrough:\*\* \[Watch the Council Invoice Checker Demo (https://drive.google.com/file/d/1adNmSewkEq8AebeaOWWoAsK4fSKb1NB7/view?usp=drive\_link) (follow \[docs/DEMO\_SCRIPT.md](docs/DEMO\_SCRIPT.md)).**---
+- **3–5 minute video walkthrough:** [Watch the Council Invoice Checker Demo](https://drive.google.com/file/d/1adNmSewkEq8AebeaOWWoAsK4fSKb1NB7/view) (follow [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)).
+
+---
 
 ## Final Assignment Compliance Checklist
 
@@ -299,7 +301,7 @@ The project deploys from [render.yaml](render.yaml) on Render's Free tier (`coun
 * \[x] **Questions and assumptions note:** [docs/QUESTIONS\_AND\_ASSUMPTIONS.md](docs/QUESTIONS_AND_ASSUMPTIONS.md) (plus [docs/ASSUMPTIONS\_AND\_LIMITATIONS.md](docs/ASSUMPTIONS_AND_LIMITATIONS.md)) clearly separating given assignment facts, unanswered questions, and implemented assumptions.
 * \[x] **Verification log with at least five invoice scenarios:** [docs/VERIFICATION\_LOG.md](docs/VERIFICATION_LOG.md) covers all 9 synthetic scenarios, preserves historical `503` failures alongside targeted retries, and separates offline mocked tests (`125 passed`) from live Gemini runs.
 * \[x] **Live demo:** [https://council-invoice-checker.onrender.com](https://council-invoice-checker.onrender.com) (`render.yaml` Blueprint verified).
-* \[ ] **3–5 minute video:** Record following [docs/DEMO\_SCRIPT.md](docs/DEMO_SCRIPT.md) and paste the Google Drive link into the placeholder above.
+- [x] **3–5 minute video:** [Watch the recorded demo](https://drive.google.com/file/d/1adNmSewkEq8AebeaOWWoAsK4fSKb1NB7/view).
 * \[x] **AI tools disclosure:** Explicitly documented in [How I used AI tools](#how-i-used-ai-tools) above.
 
 \---
